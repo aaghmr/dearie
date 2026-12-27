@@ -1,4 +1,9 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dearie — A little space for your everything.</title>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -293,7 +298,7 @@
           type="button"
           onClick={onClick}
           className={`inline-flex items-center gap-2 group focus:outline-none ${onClick ? 'cursor-pointer' : 'cursor-default'} ${className}`}
-          aria-label="dearie. home"
+          aria-label="dearie home"
         >
           <svg
             width={iconSizes[size]}
@@ -324,7 +329,7 @@
             />
           </svg>
           <span className={`font-serif tracking-tight font-medium lowercase leading-none ${textSizes[size]}`}>
-            dearie<span className="text-[#DDBBB7]">.</span>
+            dearie
           </span>
         </button>
       );
@@ -478,7 +483,7 @@
 
     function App() {
       const [darkMode, setDarkMode] = useState(() => {
-        try { return localStorage.getItem(STORAGE_KEYS.THEME) === 'dark'; } catch { return false; }
+        try { return localStorage.getItem(STORAGE_KEYS.THEME) !== 'light'; } catch { return true; }
       });
 
       const [page, setPage] = useState('home');
@@ -615,7 +620,7 @@
             localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([...users, newUser]));
             localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify({ name: newUser.name, email: newUser.email }));
             setUser({ name: newUser.name, email: newUser.email });
-            showToast(`Welcome to dearie., ${newUser.name}!`);
+            showToast(`Welcome to dearie, ${newUser.name}!`);
             navigate('dashboard');
           } else {
             const found = users.find((u) => u.email === email && u.password === authPassword);
@@ -900,7 +905,7 @@
             </div>
           </div>
           <div className="border-t border-[var(--border)]/60 py-5 px-5 sm:px-8 text-center text-xs text-[var(--text-muted)]">
-            Made with love, for all your little moments. ♡ · © {new Date().getFullYear()} dearie.
+            Made with love, for all your little moments. ♡ · © {new Date().getFullYear()} dearie
           </div>
         </footer>
       );
@@ -942,32 +947,161 @@
       );
 
       // About
-      const renderAbout = () => (
-        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-12">
-          <div className="space-y-4">
-            <p className="text-xs uppercase tracking-widest text-[#806E63] dark:text-[#DDBBB7]">About dearie.</p>
-            <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)] leading-tight">A quiet home for your everyday life.</h1>
-          </div>
-          <div className="space-y-6 text-base text-[var(--text-muted)] leading-relaxed">
-            <p className="font-serif text-xl text-[var(--text)] italic leading-relaxed">
-              "Life doesn't always happen in big moments. Sometimes, it's in the quiet mornings, unexpected conversations, little victories, and ordinary days. dearie. exists to give those moments a place to stay."
-            </p>
-            <p>We created dearie. because most digital note apps feel cold, sterile, and built for productivity checklists rather than human feelings. Your memories deserve warmth, generous whitespace, and a corner of the internet that asks nothing of you except honesty.</p>
-            <p>Whether you write three sentences before sleep or three pages on a rainy afternoon, dearie. keeps your entries organized, searchable, and gently tucked away in your own private diary.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
-            {[
-              { title: 'Simplicity first', text: 'No noisy feeds, likes, or algorithmic pressure — just your words on calm paper.' },
-              { title: 'Private by design', text: 'Your entries stay local to your account and can be exported anytime as JSON or PDF.' }
-            ].map((item, i) => (
-              <div key={i} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2">
-                <h3 className="font-serif text-lg text-[var(--text)]">{item.title}</h3>
-                <p className="text-sm text-[var(--text-muted)] leading-relaxed">{item.text}</p>
+      const renderAbout = () => {
+        const scrollToSection = (id) => {
+          const el = document.getElementById(id);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+
+        return (
+          <div className="max-w-4xl mx-auto px-5 sm:px-8 py-16 sm:py-24 space-y-16">
+            {/* Header */}
+            <div className="text-center max-w-2xl mx-auto space-y-4">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">About dearie</p>
+              <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)] leading-tight">
+                A little space for your everything.
+              </h1>
+            </div>
+
+            {/* Clean Quick-Jump Navigation */}
+            <nav aria-label="About sections" className="flex flex-wrap items-center justify-center gap-2 py-3 border-y border-[var(--border)] text-xs sm:text-sm">
+              {[
+                { id: 'our-story', label: 'Our story' },
+                { id: 'why-digital', label: 'Why digital?' },
+                { id: 'why-dearie', label: 'Why dearie?' },
+                { id: 'a-note', label: 'A note from us' }
+              ].map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => scrollToSection(link.id)}
+                  className="px-3.5 py-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                >
+                  {link.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Our Story */}
+            <section id="our-story" className="max-w-3xl mx-auto space-y-6 scroll-mt-24">
+              <div className="space-y-2">
+                <p className="text-xs uppercase tracking-widest text-[#806E63] dark:text-[#DDBBB7]">Our story</p>
+                <h2 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">A little change in how we remember.</h2>
               </div>
-            ))}
+              <div className="space-y-4 text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
+                <p>Life moves forward, and so do the ways we live it.</p>
+                <p>There was a time when writing meant finding a notebook, picking up a pen, and putting your thoughts onto paper. Diaries held our secrets, memories, dreams, and little pieces of everyday life.</p>
+                <p>But as the world evolved, so did we.</p>
+                <p>Our phones, laptops, and computers became a part of our everyday lives. We started writing notes, keeping records, saving photographs, and organizing our thoughts digitally. It became easier to write whenever inspiration struck, make changes whenever we wanted, correct mistakes, add more details, and keep everything together in one place.</p>
+                <p>After all, most of us already carry a device everywhere we go. Why carry an extra notebook and pen when a little space for our thoughts can live right there with us?</p>
+                <p className="text-[var(--text)] font-medium">That's exactly why dearie was created.</p>
+                <p>dearie is a digital journaling space built for the way we live today. A place where you can write about your day, capture little moments, express your feelings, and keep memories that you might want to revisit someday.</p>
+                <p>No complicated setup. No unnecessary distractions. Just you, your thoughts, and a place to put them.</p>
+                <p className="font-serif italic text-lg text-[var(--text)] pt-2">Because every day has a story, even the ordinary ones.</p>
+              </div>
+            </section>
+
+            <hr className="border-[var(--border)]" />
+
+            {/* Why digital journaling? */}
+            <section id="why-digital" className="space-y-10 scroll-mt-24">
+              <div className="max-w-2xl space-y-3">
+                <h2 className="font-serif text-3xl text-[var(--text)]">Why digital journaling?</h2>
+                <p className="text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
+                  A journal should be something you can turn to whenever you need it, not something you have to plan your day around. Going digital makes that a little easier.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {[
+                  { num: '01', title: 'Always within reach', text: 'Your journal lives on your phone, laptop, or computer. Write whenever you have a thought worth keeping, wherever you are.' },
+                  { num: '02', title: 'Edit without limits', text: 'Change a sentence, add a forgotten detail, fix a typo, or completely rewrite an entry. Your journal can grow and change with you.' },
+                  { num: '03', title: 'Everything in one place', text: 'Keep your thoughts, memories, photographs, moods, and personal reflections organized together.' },
+                  { num: '04', title: 'Find old memories easily', text: 'Search through previous entries, revisit specific dates, and rediscover moments you might otherwise have forgotten.' },
+                  { num: '05', title: 'Make it your own', text: 'Customize your writing experience, choose your preferred theme, and organize your entries in a way that feels natural to you.' },
+                  { num: '06', title: 'No extra things to carry', text: 'Your everyday device becomes your personal diary. No extra notebook, no loose pages, and no searching for a pen.' }
+                ].map((item) => (
+                  <div key={item.num} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2.5">
+                    <span className="text-xs font-serif text-[#DDBBB7] tracking-widest">{item.num}</span>
+                    <h3 className="font-serif text-lg text-[var(--text)]">{item.title}</h3>
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <hr className="border-[var(--border)]" />
+
+            {/* Why dearie? */}
+            <section id="why-dearie" className="space-y-10 scroll-mt-24">
+              <div className="max-w-2xl space-y-3">
+                <h2 className="font-serif text-3xl text-[var(--text)]">Why dearie?</h2>
+                <p className="text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
+                  There are plenty of places to write things down. We wanted to create something a little more meaningful. dearie isn't just about giving you a text editor. It's about giving you a comfortable, personal space to document your life, without making the experience complicated.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2.5">
+                  <h3 className="font-serif text-xl text-[var(--text)]">Privacy comes first.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    Your journal is personal. Your thoughts, memories, and experiences should be treated that way. We believe your private writing deserves respect. That's why privacy is an important part of the way dearie is designed.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2.5">
+                  <h3 className="font-serif text-xl text-[var(--text)]">Open source, open by nature.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    dearie is fully{' '}
+                    <a
+                      href="https://github.com/aayxxm/dearie"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
+                    >
+                      open source
+                    </a>
+                    . We believe people should have the freedom to see how the tools they use are built. Our source code is available for everyone to explore, review, learn from, and contribute to. No mystery about how the application works. No closed doors. Just a project built with transparency and community in mind.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2.5">
+                  <h3 className="font-serif text-xl text-[var(--text)]">Made to feel simple.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    We don't believe journaling needs complicated tools or overwhelming interfaces. dearie is designed to be minimal, comfortable, and easy to use, so you can spend less time figuring things out and more time writing.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2.5">
+                  <h3 className="font-serif text-xl text-[var(--text)]">Built for your everyday life.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    Whether it's a long entry about an important day, a quick thought you don't want to forget, or a little memory from an ordinary afternoon, dearie gives it a place.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* A little note from us */}
+            <section id="a-note" className="rounded-3xl border border-[var(--border)] bg-[var(--surface-alt)] p-8 sm:p-12 text-center max-w-3xl mx-auto space-y-5 scroll-mt-24">
+              <h2 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">A little note from us.</h2>
+              <div className="space-y-4 text-sm sm:text-base text-[var(--text-muted)] leading-relaxed">
+                <p>We believe that life isn't made up only of big achievements, unforgettable holidays, or extraordinary events.</p>
+                <p>It's also made up of quiet mornings, random conversations, little victories, difficult days, unexpected smiles, and thoughts that cross our minds for just a moment.</p>
+                <p>Those little things deserve to be remembered, too. dearie was made to give them a home.</p>
+                <p className="text-[var(--text)]">So, take a breath, open a page, and write about your day.</p>
+              </div>
+            </section>
+
+            {/* Bottom credit */}
+            <div className="text-center pt-6 border-t border-[var(--border)] text-xs sm:text-sm text-[var(--text-muted)]">
+              <span className="font-serif text-[var(--text)]">dearie</span> — A little space for your everything. Made with love by{' '}
+              <a
+                href="https://github.com/aayxxm"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--text)] font-medium underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
+              >
+                aayaam
+              </a>
+            </div>
           </div>
-        </div>
-      );
+        );
+      };
 
       // Features
       const renderFeatures = () => (
@@ -975,7 +1109,7 @@
           <div className="text-center max-w-2xl mx-auto space-y-4">
             <p className="text-xs uppercase tracking-widest text-[#806E63] dark:text-[#DDBBB7]">Features</p>
             <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">Made for daily reflection.</h1>
-            <p className="text-base text-[var(--text-muted)]">Every detail of dearie. is thoughtfully shaped to make writing feel effortless and comforting.</p>
+            <p className="text-base text-[var(--text-muted)]">Every detail of dearie is thoughtfully shaped to make writing feel effortless and comforting.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
@@ -1042,7 +1176,7 @@
               {authMode === 'login' && (
                 <>
                   <button type="button" onClick={() => setAuthMode('forgot')} className="hover:text-[var(--text)] underline underline-offset-2">Forgot password?</button>
-                  <p>New to dearie.? <button type="button" onClick={() => { setAuthMode('signup'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Start writing</button></p>
+                  <p>New to dearie? <button type="button" onClick={() => { setAuthMode('signup'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Start writing</button></p>
                 </>
               )}
               {authMode === 'signup' && <p>Already have a diary? <button type="button" onClick={() => { setAuthMode('login'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Log in</button></p>}
@@ -1397,7 +1531,7 @@
           <p className="text-xs text-[var(--text-muted)]">Last updated: December 2026</p>
           {type === 'privacy' ? (
             <div className="space-y-4 text-sm text-[var(--text-muted)] leading-relaxed">
-              <p>At dearie., your journal entries are personal. In this browser-based edition, your account details, theme preferences, and diary entries are stored locally in your browser's <code className="text-xs">localStorage</code> and are not transmitted to external servers.</p>
+              <p>At dearie, your journal entries are personal. In this browser-based edition, your account details, theme preferences, and diary entries are stored locally in your browser's <code className="text-xs">localStorage</code> and are not transmitted to external servers.</p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Data Storage & Deletion</h3>
               <p>You remain in full control of your data. You can delete individual entries anytime, export your entire journal as JSON or PDF, or clear your browser storage to permanently remove all local data.</p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Cookies & Preferences</h3>
@@ -1407,7 +1541,7 @@
             <div className="space-y-4 text-sm text-[var(--text-muted)] leading-relaxed">
               <p>Welcome to dearie. By using this personal journaling platform, you agree to use it respectfully and solely for lawful personal expression.</p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Your Content</h3>
-              <p>Everything you write in dearie. belongs to you. Because entries in this version are saved locally on your device, we recommend regularly exporting a JSON backup of your journal.</p>
+              <p>Everything you write in dearie belongs to you. Because entries in this version are saved locally on your device, we recommend regularly exporting a JSON backup of your journal.</p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Account Security</h3>
               <p>Please keep your device and login credentials secure. Do not store sensitive financial passwords or regulated secrets in plain diary entries.</p>
             </div>
