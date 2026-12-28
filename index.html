@@ -44,9 +44,6 @@
   <!-- Lucide Icons (UMD) -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
-  <!-- Supabase JS Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <style>
     .light-theme {
       --bg: #FAF8F4;
@@ -178,14 +175,6 @@
       CURRENT_USER: 'dearie_current_user',
       ENTRIES_PREFIX: 'dearie_entries_'
     };
-
-    // Supabase connection (public publishable key — safe for client-side use)
-    const SUPABASE_URL = 'https://kpydkdazpiwxndhrioji.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_1WEVOL_e1pqXwLZbG652_w_Aw0YA59y';
-    const supabaseClient =
-      window.supabase && window.supabase.createClient
-        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
-        : null;
 
     const MOODS = [
       { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', emoji: '☀️' },
@@ -649,217 +638,6 @@
       const [authMessage, setAuthMessage] = useState('');
       const [settingsUsername, setSettingsUsername] = useState('');
       const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
-
-      // Social Feed state (powered by Supabase)
-      const [feedPosts, setFeedPosts] = useState([]);
-      const [feedLoading, setFeedLoading] = useState(false);
-      const [feedError, setFeedError] = useState('');
-      const [feedTab, setFeedTab] = useState('all'); // 'all' | 'following'
-      const [composerTitle, setComposerTitle] = useState('');
-      const [composerBody, setComposerBody] = useState('');
-      const [composerMood, setComposerMood] = useState('peaceful');
-      const [composerPublic, setComposerPublic] = useState(true);
-      const [commentInputs, setCommentInputs] = useState({});
-      const [openComments, setOpenComments] = useState({});
-      const [myFollowing, setMyFollowing] = useState(() => {
-        try { return JSON.parse(localStorage.getItem('dearie_following') || '[]'); } catch { return []; }
-      });
-      const [myBlocks, setMyBlocks] = useState(() => {
-        try { return JSON.parse(localStorage.getItem('dearie_blocks') || '[]'); } catch { return []; }
-      });
-      const [myReactions, setMyReactions] = useState(() => {
-        try { return JSON.parse(localStorage.getItem('dearie_reactions') || '{}'); } catch { return {}; }
-      });
-
-      // User's public dearie Profile state (bio, public visibility, pinned journal)
-      const [profileBio, setProfileBio] = useState(() => {
-        try { return localStorage.getItem('dearie_profile_bio') || ''; } catch { return ''; }
-      });
-      const [publicEntryIds, setPublicEntryIds] = useState(() => {
-        try { return JSON.parse(localStorage.getItem('dearie_public_entries') || '[]'); } catch { return []; }
-      });
-      const [pinnedEntryId, setPinnedEntryId] = useState(() => {
-        try { return localStorage.getItem('dearie_pinned_entry') || ''; } catch { return ''; }
-      });
-
-      const saveProfileBio = (val) => {
-        setProfileBio(val);
-        try { localStorage.setItem('dearie_profile_bio', val); } catch {}
-      };
-
-      const toggleEntryPublic = (entryId) => {
-        const isCurrentlyPublic = publicEntryIds.includes(entryId);
-        const next = isCurrentlyPublic
-          ? publicEntryIds.filter((id) => id !== entryId)
-          : [...publicEntryIds, entryId];
-        setPublicEntryIds(next);
-        try { localStorage.setItem('dearie_public_entries', JSON.stringify(next)); } catch {}
-        if (isCurrentlyPublic && pinnedEntryId === entryId) {
-          setPinnedEntryId('');
-          try { localStorage.removeItem('dearie_pinned_entry'); } catch {}
-        }
-        showToast(isCurrentlyPublic ? 'Hidden from your profile' : 'Shown on your profile');
-      };
-
-      const togglePinEntry = (entryId) => {
-        const next = pinnedEntryId === entryId ? '' : entryId;
-        setPinnedEntryId(next);
-        try {
-          if (next) localStorage.setItem('dearie_pinned_entry', next);
-          else localStorage.removeItem('dearie_pinned_entry');
-        } catch {}
-        if (next && !publicEntryIds.includes(entryId)) {
-          const updatedPublic = [...publicEntryIds, entryId];
-          setPublicEntryIds(updatedPublic);
-          try { localStorage.setItem('dearie_public_entries', JSON.stringify(updatedPublic)); } catch {}
-        }
-        showToast(next ? 'Journal pinned to your profile!' : 'Journal unpinned');
-      };
-
-      const loadFeed = useCallback(async () => {
-        setFeedLoading(true);
-        setFeedError('');
-        let localPosts = [];
-        try {
-          localPosts = JSON.parse(localStorage.getItem('dearie_feed_posts') || '[]');
-          if (!Array.isArray(localPosts)) localPosts = [];
-        } catch {
-          localPosts = [];
-        }
-        try {
-          if (supabaseClient) {
-            const { data, error } = await supabaseClient
-              .from('posts')
-              .select('id, user_id, title, content, mood, is_public, created_at, profiles(username, name, bio, avatar_url, streak, pinned_post_id), comments(id, body, created_at, profiles(username, name)), reactions(user_id, value)')
-              .eq('is_public', true)
-              .order('created_at', { ascending: false })
-              .limit(50);
-            if (!error && Array.isArray(data)) {
-              const seenIds = new Set(data.map((p) => p.id));
-              const merged = [
-                ...localPosts.filter((p) => !seenIds.has(p.id)),
-                ...data
-              ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-              setFeedPosts(merged);
-              return;
-            }
-          }
-          setFeedPosts(localPosts);
-        } catch {
-          setFeedPosts(localPosts);
-        } finally {
-          setFeedLoading(false);
-        }
-      }, []);
-
-      useEffect(() => {
-        if (page === 'feed') {
-          loadFeed();
-        }
-      }, [page, loadFeed]);
-      const handlePublishPost = async (e) => {
-        e.preventDefault();
-        if (!user) {
-          setAuthMode('login');
-          navigate('auth');
-          return;
-        }
-        const body = composerBody.trim();
-        if (!body) return;
-        const newPost = {
-          id: `local-post-${Date.now()}`,
-          title: composerTitle.trim(),
-          content: body,
-          mood: composerMood,
-          is_public: composerPublic,
-          created_at: new Date().toISOString(),
-          profiles: {
-            username: user.username || 'dearie',
-            name: user.name || user.username || 'dearie',
-            streak: writingStreak
-          },
-          comments: [],
-          reactions: []
-        };
-        if (composerPublic) {
-          let insertedPost = newPost;
-          let syncedToCloud = false;
-          if (supabaseClient) {
-            try {
-              const payload = {
-                title: composerTitle.trim(),
-                content: body,
-                mood: composerMood,
-                is_public: true
-              };
-              const { data: sessionData } = await supabaseClient.auth.getSession();
-              if (sessionData?.session?.user?.id) {
-                payload.user_id = sessionData.session.user.id;
-              }
-              const { data, error } = await supabaseClient
-                .from('posts')
-                .insert([payload])
-                .select('id, user_id, title, content, mood, is_public, created_at')
-                .single();
-              if (!error && data) {
-                insertedPost = {
-                  ...newPost,
-                  ...data,
-                  profiles: newPost.profiles
-                };
-                syncedToCloud = true;
-              }
-            } catch {}
-          }
-          setFeedPosts((prev) => {
-            const next = [insertedPost, ...prev];
-            try {
-              const existingLocal = JSON.parse(localStorage.getItem('dearie_feed_posts') || '[]');
-              const updatedLocal = [insertedPost, ...(Array.isArray(existingLocal) ? existingLocal : [])];
-              localStorage.setItem('dearie_feed_posts', JSON.stringify(updatedLocal));
-            } catch {}
-            return next;
-          });
-          showToast(syncedToCloud ? 'Published worldwide to the Feed!' : 'Published to your Feed!');
-        } else {
-          const entry = {
-            id: generateId(),
-            title: composerTitle.trim() || 'Private note',
-            content: `<p>${body.replace(/\n/g, '<br/>')}</p>`,
-            mood: composerMood,
-            tags: [],
-            favorite: false,
-            images: [],
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          };
-          persistEntries([entry, ...entries]);
-          showToast('Saved privately to your Journal!');
-        }
-        setComposerTitle('');
-        setComposerBody('');
-      };
-
-      const handleAddComment = (postId, e) => {
-        e.preventDefault();
-        if (!user) {
-          setAuthMode('login');
-          navigate('auth');
-          return;
-        }
-        const text = (commentInputs[postId] || '').trim();
-        if (!text) return;
-        const newComment = {
-          id: `c-${Date.now()}`,
-          body: text,
-          created_at: new Date().toISOString(),
-          profiles: { username: user.username || 'dearie', name: user.name || 'dearie' }
-        };
-        setFeedPosts((prev) =>
-          prev.map((p) => (p.id === postId ? { ...p, comments: [...(p.comments || []), newComment] } : p))
-        );
-        setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
-      };
 
       const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
         const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
@@ -1382,7 +1160,6 @@
                 { id: 'about', label: 'About' },
                 { id: 'features', label: 'Features' },
                 { id: 'prompts', label: 'Prompts' },
-                { id: 'feed', label: 'Feed' },
                 { id: 'manual', label: 'Manual' },
                 ...(user
                   ? [
@@ -1417,30 +1194,15 @@
               </button>
 
               {user ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => navigate('profile')}
-                    className={`hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] transition ${
-                      page === 'profile'
-                        ? 'bg-[var(--surface-alt)] text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
-                    }`}
-                    aria-label="Profile"
-                    title="Your profile"
-                  >
-                    <Icon name="User" size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('settings')}
-                    className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
-                    aria-label="Settings"
-                    title="Settings"
-                  >
-                    <Icon name="Settings" size={15} />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => navigate('settings')}
+                  className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <Icon name="Settings" size={15} />
+                </button>
               ) : (
                 <button
                   type="button"
@@ -1476,13 +1238,11 @@
               <button type="button" onClick={() => navigate('about')} className="block w-full text-left py-1.5">About</button>
               <button type="button" onClick={() => navigate('features')} className="block w-full text-left py-1.5">Features</button>
               <button type="button" onClick={() => navigate('prompts')} className="block w-full text-left py-1.5">Prompts</button>
-              <button type="button" onClick={() => navigate('feed')} className="block w-full text-left py-1.5">Feed</button>
               <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
               {user ? (
                 <>
                   <button type="button" onClick={() => navigate('dashboard')} className="block w-full text-left py-1.5">Dashboard</button>
                   <button type="button" onClick={() => navigate('journal')} className="block w-full text-left py-1.5">Journal</button>
-                  <button type="button" onClick={() => navigate('profile')} className="block w-full text-left py-1.5">Profile</button>
                   <button type="button" onClick={() => navigate('settings')} className="block w-full text-left py-1.5">Settings</button>
                 </>
               ) : (
@@ -1506,7 +1266,6 @@
               <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
                 <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
                 <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
-                <button type="button" onClick={() => navigate('feed')} className="hover:text-[var(--text)]">Feed</button>
                 <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
               </div>
             </div>
@@ -2897,8 +2656,6 @@
           case 'journal': return user ? renderJournal() : renderAuth();
           case 'editor': return user ? renderEditor() : renderAuth();
           case 'prompts': return renderPrompts();
-          case 'feed': return renderFeed();
-          case 'profile': return user ? renderProfile() : renderAuth();
           case 'manual': return renderManual();
           case 'settings': return user ? renderSettings() : renderAuth();
           case 'privacy': return renderLegal('privacy');
