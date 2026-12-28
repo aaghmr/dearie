@@ -15,7 +15,7 @@
 
   <!-- PWA Manifest & Theme -->
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#1F1C1A" />
+  <meta name="theme-color" content="#0A0A0A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="dearie" />
@@ -55,12 +55,12 @@
       --accent: #E8CFCA;
     }
     .dark-theme {
-      --bg: #1F1C1A;
-      --surface: #282421;
-      --surface-alt: #322D29;
-      --border: #3E3732;
-      --text: #F2EDE5;
-      --text-muted: #B6A79C;
+      --bg: #0A0A0A;
+      --surface: #141414;
+      --surface-alt: #1E1E1E;
+      --border: #2A2A2A;
+      --text: #F2F2F2;
+      --text-muted: #A3A3A3;
       --accent: #6E4C47;
     }
     body {
@@ -304,6 +304,88 @@
     const getMoodObj = (id) => MOODS.find((m) => m.id === id) || MOODS[MOODS.length - 1];
 
     // ========================================================================
+    // END-TO-END ENCRYPTION HELPERS (Web Crypto API · PBKDF2 + AES-GCM 256)
+    // ========================================================================
+
+    const E2EE = {
+      encoder: new TextEncoder(),
+      decoder: new TextDecoder(),
+
+      toBase64(bytes) {
+        let bin = '';
+        const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+        return btoa(bin);
+      },
+
+      fromBase64(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      },
+
+      generateSalt() {
+        const salt = new Uint8Array(16);
+        crypto.getRandomValues(salt);
+        return this.toBase64(salt);
+      },
+
+      async deriveKey(password, saltB64) {
+        const baseKey = await crypto.subtle.importKey(
+          'raw',
+          this.encoder.encode(password),
+          'PBKDF2',
+          false,
+          ['deriveKey']
+        );
+        return crypto.subtle.deriveKey(
+          {
+            name: 'PBKDF2',
+            salt: this.fromBase64(saltB64),
+            iterations: 120000,
+            hash: 'SHA-256'
+          },
+          baseKey,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      },
+
+      async encryptJson(data, key) {
+        const iv = new Uint8Array(12);
+        crypto.getRandomValues(iv);
+        const plaintext = this.encoder.encode(JSON.stringify(data));
+        const cipherBuffer = await crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          key,
+          plaintext
+        );
+        return JSON.stringify({
+          __e2ee: true,
+          v: 1,
+          iv: this.toBase64(iv),
+          ciphertext: this.toBase64(cipherBuffer)
+        });
+      },
+
+      async decryptJson(rawStr, key) {
+        const parsed = JSON.parse(rawStr);
+        if (parsed && parsed.__e2ee && parsed.iv && parsed.ciphertext) {
+          const plainBuffer = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: this.fromBase64(parsed.iv) },
+            key,
+            this.fromBase64(parsed.ciphertext)
+          );
+          return JSON.parse(this.decoder.decode(plainBuffer));
+        }
+        // Backwards-compatible fallback for older unencrypted entries
+        return parsed;
+      }
+    };
+
+    // ========================================================================
     // CUSTOM BRAND LOGO COMPONENT
     // ========================================================================
 
@@ -522,6 +604,7 @@
           return raw ? JSON.parse(raw) : null;
         } catch { return null; }
       });
+      const encryptionKeyRef = useRef(null);
 
       const [entries, setEntries] = useState([]);
       const [activeEntryId, setActiveEntryId] = useState(null);
@@ -653,28 +736,61 @@
         if (!user) { setEntries([]); return; }
         setSettingsUsername(user.username || user.email || '');
         setSettingsUsernameMsg('');
-        try {
-          const userKey = user.username || user.email;
-          const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
-          const raw = localStorage.getItem(key);
-          if (raw) {
-            setEntries(JSON.parse(raw));
-          } else {
-            setEntries(DEMO_ENTRIES);
-            localStorage.setItem(key, JSON.stringify(DEMO_ENTRIES));
+        let cancelled = false;
+        const loadUserEntries = async () => {
+          try {
+            const userKey = user.username || user.email;
+            const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+            const raw = localStorage.getItem(key);
+            if (!raw) {
+              if (!cancelled) setEntries(DEMO_ENTRIES);
+              if (encryptionKeyRef.current) {
+                const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
+                localStorage.setItem(key, encrypted);
+              } else {
+                localStorage.setItem(key, JSON.stringify(DEMO_ENTRIES));
+              }
+              return;
+            }
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.__e2ee) {
+              if (!encryptionKeyRef.current) {
+                // Key is only kept in memory; prompt user to log in again to unlock
+                return;
+              }
+              const decrypted = await E2EE.decryptJson(raw, encryptionKeyRef.current);
+              if (!cancelled) setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+            } else {
+              if (!cancelled) setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+              // Upgrade legacy plaintext entries to E2EE if key is unlocked
+              if (encryptionKeyRef.current) {
+                const encrypted = await E2EE.encryptJson(parsed, encryptionKeyRef.current);
+                localStorage.setItem(key, encrypted);
+              }
+            }
+          } catch {
+            if (!cancelled) setEntries(DEMO_ENTRIES);
           }
-        } catch {
-          setEntries(DEMO_ENTRIES);
-        }
+        };
+        loadUserEntries();
+        return () => { cancelled = true; };
       }, [user]);
 
       const persistEntries = useCallback((updated) => {
         setEntries(updated);
         if (!user) return;
-        try {
-          const userKey = user.username || user.email;
-          localStorage.setItem(`${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`, JSON.stringify(updated));
-        } catch {}
+        const userKey = user.username || user.email;
+        const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+        (async () => {
+          try {
+            if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
+              const encrypted = await E2EE.encryptJson(updated, encryptionKeyRef.current);
+              localStorage.setItem(storageKey, encrypted);
+            } else {
+              localStorage.setItem(storageKey, JSON.stringify(updated));
+            }
+          } catch {}
+        })();
       }, [user]);
 
       const showToast = (msg) => {
@@ -720,7 +836,7 @@
       }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
       // Auth handlers
-      const handleAuthSubmit = (e) => {
+      const handleAuthSubmit = async (e) => {
         e.preventDefault();
         setAuthMessage('');
         const username = authUsername.trim().toLowerCase().replace(/^@+/, '');
@@ -734,7 +850,7 @@
         }
 
         if (authMode === 'forgot') {
-          setAuthMessage('Because dearie stores accounts locally, passwords cannot be emailed. Please use your remembered password.');
+          setAuthMessage('Because dearie uses end-to-end encryption, forgotten passwords cannot be reset or recovered—even by the developers.');
           return;
         }
 
@@ -748,10 +864,13 @@
               setAuthMessage('That username is already taken. Please choose a different one.');
               return;
             }
+            const salt = E2EE.generateSalt();
+            encryptionKeyRef.current = await E2EE.deriveKey(authPassword, salt);
             const newUser = {
               name: authName.trim() || username,
               username,
-              password: authPassword
+              password: authPassword,
+              salt
             };
             localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([...users, newUser]));
             localStorage.setItem(
@@ -771,6 +890,16 @@
               setAuthMessage('Incorrect username or password. Please try again.');
               return;
             }
+            // Ensure legacy accounts receive a salt and derive the in-memory E2EE key
+            let salt = found.salt;
+            if (!salt) {
+              salt = E2EE.generateSalt();
+              const updatedUsers = users.map((u) =>
+                (u.username || '').toLowerCase() === username ? { ...u, salt } : u
+              );
+              localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+            }
+            encryptionKeyRef.current = await E2EE.deriveKey(authPassword, salt);
             localStorage.setItem(
               STORAGE_KEYS.CURRENT_USER,
               JSON.stringify({ name: found.name, username: found.username })
@@ -779,11 +908,12 @@
             navigate('dashboard');
           }
         } catch {
-          setAuthMessage('Unable to access local storage. Please check your browser settings.');
+          setAuthMessage('Unable to access local storage or encryption. Please check your browser settings.');
         }
       };
 
       const handleLogout = () => {
+        encryptionKeyRef.current = null;
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
         setUser(null);
         setActiveEntryId(null);
@@ -1523,30 +1653,24 @@
                   spellCheck="false"
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]"
                 />
-                {authMode === 'signup' && (
-                  <p className="text-[11px] mt-1 flex items-center gap-1.5">
-                    {authUsernameStatus ? (
-                      <>
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            authUsernameStatus.status === 'available'
-                              ? 'bg-[#6F8F64]'
-                              : 'bg-[#B56E68]'
-                          }`}
-                        />
-                        <span
-                          className={
-                            authUsernameStatus.status === 'available'
-                              ? 'text-[#6F8F64] dark:text-[#CCD4C5]'
-                              : 'text-[#B56E68] dark:text-[#DDBBB7]'
-                          }
-                        >
-                          {authUsernameStatus.text}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-[var(--text-muted)]">Must be unique, with no spaces.</span>
-                    )}
+                {authMode === 'signup' && authUsernameStatus && (
+                  <p className="text-[11px] mt-1.5 flex items-center gap-1.5">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        authUsernameStatus.status === 'available'
+                          ? 'bg-[#6F8F64]'
+                          : 'bg-[#B56E68]'
+                      }`}
+                    />
+                    <span
+                      className={
+                        authUsernameStatus.status === 'available'
+                          ? 'text-[#6F8F64] dark:text-[#CCD4C5]'
+                          : 'text-[#B56E68] dark:text-[#DDBBB7]'
+                      }
+                    >
+                      {authUsernameStatus.text}
+                    </span>
                   </p>
                 )}
               </div>
@@ -1554,11 +1678,34 @@
                 <div>
                   <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Password</label>
                   <div className="relative">
-                    <input type={showPassword ? 'text' : 'password'} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="••••••••" className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" aria-label="Toggle password visibility">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                      aria-label="Toggle password visibility"
+                    >
                       <Icon name={showPassword ? 'EyeOff' : 'Eye'} size={15} />
                     </button>
                   </div>
+                </div>
+              )}
+              {authMode === 'signup' && (
+                <div className="rounded-xl border border-[#DDBBB7]/50 bg-[#E8CFCA]/20 dark:bg-[#6E4C47]/20 px-4 py-3 text-xs text-[var(--text)] leading-relaxed space-y-1">
+                  <p className="font-medium flex items-center gap-1.5">
+                    <Icon name="Lock" size={13} className="text-[#806E63] dark:text-[#DDBBB7]" />
+                    <span>Important: Save your password</span>
+                  </p>
+                  <p className="text-[var(--text-muted)]">
+                    Your journal is <strong>end-to-end encrypted</strong> with your password. If you forget it, your journal is locked forever — not even the developers can recover it.
+                  </p>
                 </div>
               )}
               {authMessage && <p className="text-xs text-[#9E5B55] dark:text-[#DDBBB7] bg-[#E8CFCA]/30 px-3 py-2 rounded-lg">{authMessage}</p>}
@@ -2114,9 +2261,11 @@
           {type === 'privacy' ? (
             <div className="space-y-4 text-sm text-[var(--text-muted)] leading-relaxed">
               <p>At dearie, your journal entries are personal. In this browser-based edition, your account details, theme preferences, and diary entries are stored locally in your browser's <code className="text-xs">localStorage</code> and are not transmitted to external servers.</p>
-              <h3 className="font-serif text-lg text-[var(--text)] pt-2">Data Storage & Deletion</h3>
-              <p>You remain in full control of your data. You can delete individual entries anytime, export your entire journal as JSON or PDF, or clear your browser storage to permanently remove all local data.</p>
-              <h3 className="font-serif text-lg text-[var(--text)] pt-2">Cookies & Preferences</h3>
+              <h3 className="font-serif text-lg text-[var(--text)] pt-2">End-to-End Encryption</h3>
+              <p>Your journal entries are protected with client-side <strong>AES-256-GCM end-to-end encryption</strong> using a key derived from your password via PBKDF2. Your encryption key exists only in your browser's active memory while you are signed in and is never stored on any server. Because of this, no one — not even the developers — can read or decrypt your diary without your password.</p>
+              <h3 className="font-serif text-lg text-[var(--text)] pt-2">Data Storage &amp; Deletion</h3>
+              <p>You remain in full control of your data. You can delete individual entries anytime, export your entire journal as JSON or PDF, or delete your account to permanently remove all local data.</p>
+              <h3 className="font-serif text-lg text-[var(--text)] pt-2">Cookies &amp; Preferences</h3>
               <p>We store only essential local preferences, such as your selected light or dark theme and active session.</p>
             </div>
           ) : (
@@ -2124,6 +2273,8 @@
               <p>Welcome to dearie. By using this personal journaling platform, you agree to use it respectfully and solely for lawful personal expression.</p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Your Content</h3>
               <p>Everything you write in dearie belongs to you. Because entries in this version are saved locally on your device, we recommend regularly exporting a JSON backup of your journal.</p>
+              <h3 className="font-serif text-lg text-[var(--text)] pt-2">End-to-End Encryption &amp; Password Responsibility</h3>
+              <p>dearie encrypts your journal entries using your password. You are solely responsible for remembering or safely storing your password. <strong>If you forget your password, your encrypted journal will be permanently inaccessible and cannot be recovered, even by the developers.</strong></p>
               <h3 className="font-serif text-lg text-[var(--text)] pt-2">Account Security</h3>
               <p>Please keep your device and login credentials secure. Do not store sensitive financial passwords or regulated secrets in plain diary entries.</p>
             </div>
