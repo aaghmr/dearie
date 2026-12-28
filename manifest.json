@@ -1,0 +1,25 @@
+{
+"name": "dearie — A little space for your everything.",
+"short_name": "dearie",
+"description": "A minimal, cozy, and private digital diary built for the way we live today.",
+"start_url": "./index.html",
+"scope": "./",
+"display": "standalone",
+"orientation": "portrait-primary",
+"background_color": "#1F1C1A",
+"theme_color": "#1F1C1A",
+"icons": [
+{
+"src": "dearie%20Logo.png",
+"sizes": "192x192",
+"type": "image/png",
+"purpose": "any maskable"
+},
+{
+"src": "dearie%20Logo.png",
+"sizes": "512x512",
+"type": "image/png",
+"purpose": "any maskable"
+}
+]
+}
