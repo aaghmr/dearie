@@ -717,23 +717,36 @@
       };
 
       const loadFeed = useCallback(async () => {
-        if (!supabaseClient) return;
         setFeedLoading(true);
         setFeedError('');
+        let localPosts = [];
         try {
-          const { data, error } = await supabaseClient
-            .from('posts')
-            .select('id, user_id, title, content, mood, is_public, created_at, profiles(username, name, bio, avatar_url, streak, pinned_post_id), comments(id, body, created_at, profiles(username, name)), reactions(user_id, value)')
-            .eq('is_public', true)
-            .order('created_at', { ascending: false })
-            .limit(50);
-          if (error) {
-            setFeedError('Feed is connected! Add RLS policies in Supabase (see chat instructions) if posts fail to load.');
-          } else {
-            setFeedPosts(Array.isArray(data) ? data : []);
-          }
+          localPosts = JSON.parse(localStorage.getItem('dearie_feed_posts') || '[]');
+          if (!Array.isArray(localPosts)) localPosts = [];
         } catch {
-          setFeedError('Unable to reach Supabase right now.');
+          localPosts = [];
+        }
+        try {
+          if (supabaseClient) {
+            const { data, error } = await supabaseClient
+              .from('posts')
+              .select('id, user_id, title, content, mood, is_public, created_at, profiles(username, name, bio, avatar_url, streak, pinned_post_id), comments(id, body, created_at, profiles(username, name)), reactions(user_id, value)')
+              .eq('is_public', true)
+              .order('created_at', { ascending: false })
+              .limit(50);
+            if (!error && Array.isArray(data)) {
+              const seenIds = new Set(data.map((p) => p.id));
+              const merged = [
+                ...localPosts.filter((p) => !seenIds.has(p.id)),
+                ...data
+              ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+              setFeedPosts(merged);
+              return;
+            }
+          }
+          setFeedPosts(localPosts);
+        } catch {
+          setFeedPosts(localPosts);
         } finally {
           setFeedLoading(false);
         }
@@ -798,7 +811,15 @@
           reactions: []
         };
         if (composerPublic) {
-          setFeedPosts((prev) => [newPost, ...prev]);
+          setFeedPosts((prev) => {
+            const next = [newPost, ...prev];
+            try {
+              const existingLocal = JSON.parse(localStorage.getItem('dearie_feed_posts') || '[]');
+              const updatedLocal = [newPost, ...(Array.isArray(existingLocal) ? existingLocal : [])];
+              localStorage.setItem('dearie_feed_posts', JSON.stringify(updatedLocal));
+            } catch {}
+            return next;
+          });
           showToast('Published to the Feed!');
         } else {
           const entry = {
@@ -1443,10 +1464,28 @@
               <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
               {user ? (
                 <>
-                  <button type="button" onClick={() => navigate('dashboard')} className="block w-full text-left py-1.5">Dashboard</button>
-                  <button type="button" onClick={() => navigate('journal')} className="block w-full text-left py-1.5">Journal</button>
-                  <button type="button" onClick={() => navigate('profile')} className="block w-full text-left py-1.5">Profile</button>
-                  <button type="button" onClick={() => navigate('settings')} className="block w-full text-left py-1.5">Settings</button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('profile')}
+                    className={`hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] transition ${
+                      page === 'profile'
+                        ? 'bg-[var(--surface-alt)] text-[var(--text)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
+                    }`}
+                    aria-label="Profile"
+                    title="Your profile"
+                  >
+                    <Icon name="User" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('settings')}
+                    className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                    aria-label="Settings"
+                    title="Settings"
+                  >
+                    <Icon name="Settings" size={15} />
+                  </button>
                 </>
               ) : (
                 <button type="button" onClick={() => { setAuthMode('login'); navigate('auth'); }} className="block w-full text-left py-1.5">Log in</button>
