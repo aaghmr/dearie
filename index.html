@@ -553,6 +553,48 @@
       const [authPassword, setAuthPassword] = useState('');
       const [showPassword, setShowPassword] = useState(false);
       const [authMessage, setAuthMessage] = useState('');
+      const [installPromptEvent, setInstallPromptEvent] = useState(null);
+      const [isInstalled, setIsInstalled] = useState(() => {
+        try {
+          return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        } catch { return false; }
+      });
+
+      useEffect(() => {
+        const handleBeforeInstallPrompt = (e) => {
+          e.preventDefault();
+          setInstallPromptEvent(e);
+        };
+        const handleAppInstalled = () => {
+          setIsInstalled(true);
+          setInstallPromptEvent(null);
+          showToast('dearie has been installed!');
+        };
+        window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        window.addEventListener('appinstalled', handleAppInstalled);
+        return () => {
+          window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+          window.removeEventListener('appinstalled', handleAppInstalled);
+        };
+      }, []);
+
+      const handleInstallClick = async () => {
+        if (installPromptEvent) {
+          installPromptEvent.prompt();
+          const { outcome } = await installPromptEvent.userChoice;
+          if (outcome === 'accepted') {
+            setIsInstalled(true);
+            setInstallPromptEvent(null);
+          }
+        } else {
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+          if (isIOS) {
+            showToast('Tap Share → "Add to Home Screen" to install dearie.');
+          } else {
+            showToast('Open your browser menu (⋮) and tap "Install app" to install dearie.');
+          }
+        }
+      };
 
       useEffect(() => {
         try { localStorage.setItem(STORAGE_KEYS.THEME, darkMode ? 'dark' : 'light'); } catch {}
@@ -976,6 +1018,18 @@
               Discover dearie →
             </button>
           </div>
+          {!isInstalled && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--border)] text-xs text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[#DDBBB7] hover:bg-[var(--surface-alt)] transition"
+              >
+                <Icon name="Download" size={13} />
+                <span>Download dearie</span>
+              </button>
+            </div>
+          )}
           <p className="pt-12 text-xs font-serif italic text-[var(--text-muted)]/80">
             "Write freely. Remember forever."
           </p>
