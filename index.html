@@ -867,20 +867,39 @@
       // Navbar
       const renderNavbar = () => (
         <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
             <DearieLogo onClick={() => navigate(user ? 'dashboard' : 'home')} />
 
-            <nav className="hidden md:flex items-center gap-7 text-sm text-[var(--text-muted)]">
-              <button type="button" onClick={() => navigate('home')} className={`hover:text-[var(--text)] transition ${page === 'home' ? 'text-[var(--text)] font-medium' : ''}`}>Home</button>
-              <button type="button" onClick={() => navigate('about')} className={`hover:text-[var(--text)] transition ${page === 'about' ? 'text-[var(--text)] font-medium' : ''}`}>About</button>
-              <button type="button" onClick={() => navigate('features')} className={`hover:text-[var(--text)] transition ${page === 'features' ? 'text-[var(--text)] font-medium' : ''}`}>Features</button>
-              <button type="button" onClick={() => navigate('prompts')} className={`hover:text-[var(--text)] transition ${page === 'prompts' ? 'text-[var(--text)] font-medium' : ''}`}>Prompts</button>
-              {user && (
-                <>
-                  <button type="button" onClick={() => navigate('dashboard')} className={`hover:text-[var(--text)] transition ${page === 'dashboard' ? 'text-[var(--text)] font-medium' : ''}`}>Dashboard</button>
-                  <button type="button" onClick={() => navigate('journal')} className={`hover:text-[var(--text)] transition ${page === 'journal' ? 'text-[var(--text)] font-medium' : ''}`}>Journal</button>
-                </>
-              )}
+            <nav
+              aria-label="Main navigation"
+              className="hidden md:flex items-center gap-1 p-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 text-sm text-[var(--text-muted)]"
+            >
+              {[
+                { id: 'home', label: 'Home' },
+                { id: 'about', label: 'About' },
+                { id: 'features', label: 'Features' },
+                { id: 'prompts', label: 'Prompts' },
+                { id: 'manual', label: 'Manual' },
+                ...(user
+                  ? [
+                      { id: 'dashboard', label: 'Dashboard' },
+                      { id: 'journal', label: 'Journal' }
+                    ]
+                  : [])
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.id)}
+                  className={`px-3.5 py-1.5 rounded-full transition-colors whitespace-nowrap ${
+                    page === item.id
+                      ? 'bg-[var(--surface-alt)] text-[var(--text)] font-medium'
+                      : 'hover:text-[var(--text)] hover:bg-[var(--surface-alt)]/50'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </nav>
 
             <div className="flex items-center gap-2 sm:gap-3">
@@ -937,6 +956,7 @@
               <button type="button" onClick={() => navigate('about')} className="block w-full text-left py-1.5">About</button>
               <button type="button" onClick={() => navigate('features')} className="block w-full text-left py-1.5">Features</button>
               <button type="button" onClick={() => navigate('prompts')} className="block w-full text-left py-1.5">Prompts</button>
+              <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
               {user ? (
                 <>
                   <button type="button" onClick={() => navigate('dashboard')} className="block w-full text-left py-1.5">Dashboard</button>
@@ -1562,6 +1582,128 @@
         </div>
       );
 
+      // Manual
+      const renderManual = () => {
+        const sections = [
+          {
+            num: '01',
+            title: 'Getting started',
+            items: [
+              'Click "Start your journal" on the homepage or "Start writing" in the top bar to create your diary.',
+              'Your account and entries are stored locally in your browser — no external servers or complicated setup required.',
+              'Once signed in, you land on your Dashboard with your daily prompt, streak, recent pages, and a quick calendar.'
+            ]
+          },
+          {
+            num: '02',
+            title: 'Writing & editing entries',
+            items: [
+              'Tap "Write about today" or "+ New entry" to open a clean, distraction-free blank page.',
+              'Use the toolbar above the editor for Bold, Italic, Headings, Bullet Lists, Numbered Lists, and Quotes.',
+              'Click "Add photo" on the right side of the toolbar to attach images directly inside your page.',
+              'Everything saves automatically as you type — watch the indicator in the top right switch between "Saving..." and "All changes saved."'
+            ]
+          },
+          {
+            num: '03',
+            title: 'Moods, tags & favorites',
+            items: [
+              'Pick one of 9 moods at the bottom of the editor (Happy, Peaceful, Grateful, Loved, Excited, Tired, Sad, Anxious, or Neutral).',
+              'Type a word in the tag field and press Enter to organize entries by topic (for example: #morning, #travel, #gratitude).',
+              'Tap the star icon on any entry or inside the editor to bookmark meaningful pages as Favorites.'
+            ]
+          },
+          {
+            num: '04',
+            title: 'Finding old memories',
+            items: [
+              'Open "Journal" to search across titles, entry text, moods, and #tags.',
+              'Filter by Mood or Favorites, and sort by Newest, Oldest, or Recently edited.',
+              'Switch between Grid, List, and Calendar views using the toggle icons in the toolbar.',
+              'In Calendar view, highlighted dates indicate days you wrote — tap a date to open that entry or start a new one for that day.'
+            ]
+          },
+          {
+            num: '05',
+            title: 'Daily writing prompts',
+            items: [
+              'Visit "Prompts" from the top navigation whenever you feel stuck on what to write.',
+              'Click "Write about this →" on any prompt to open a new journal entry pre-titled with that question.',
+              'On the Dashboard, tap "Another prompt" to cycle through ideas.'
+            ]
+          },
+          {
+            num: '06',
+            title: 'Themes & personalization',
+            items: [
+              'dearie opens in a cozy nighttime dark mode by default.',
+              'Tap the Sun / Moon icon in the header (or go to Settings → Appearance) to switch smoothly between dark and light mode.',
+              'Your theme choice is remembered automatically across visits.'
+            ]
+          },
+          {
+            num: '07',
+            title: 'Backup, export & deleting',
+            items: [
+              'Go to Settings → Export & Backup to download all your entries as a JSON file or use "Print / Save PDF".',
+              'Because entries live in your browser storage, we recommend saving a JSON backup every once in a while.',
+              'To delete a page, open it and tap the trash icon in the top right — dearie will always ask for confirmation first.'
+            ]
+          },
+          {
+            num: '08',
+            title: 'Installing dearie as an app',
+            items: [
+              'Click "Download dearie" on the homepage (if available on your device) to install it as a standalone app.',
+              'On iPhone / iPad (Safari): tap Share → "Add to Home Screen".',
+              'On Android (Chrome): tap the menu (⋮) → "Install app".',
+              'Once installed, dearie opens full-screen without browser bars and works offline.'
+            ]
+          }
+        ];
+
+        return (
+          <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16 sm:py-20 space-y-12">
+            <div className="text-center space-y-3">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">User Manual</p>
+              <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">How to use dearie</h1>
+              <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
+                A simple guide to every corner of your diary — from your first page to backups and offline use.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {sections.map((section) => (
+                <section
+                  key={section.num}
+                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-3"
+                >
+                  <div className="flex items-baseline gap-3">
+                    <span className="text-xs font-serif text-[#DDBBB7] tracking-widest">{section.num}</span>
+                    <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">{section.title}</h2>
+                  </div>
+                  <ul className="space-y-2 pl-7 text-sm text-[var(--text-muted)] leading-relaxed list-disc">
+                    {section.items.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+
+            <div className="text-center pt-4">
+              <button
+                type="button"
+                onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                className="px-7 py-3 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition"
+              >
+                Start writing
+              </button>
+            </div>
+          </div>
+        );
+      };
+
       // Settings
       const renderSettings = () => (
         <div className="max-w-2xl mx-auto px-5 sm:px-8 py-12 space-y-8">
@@ -1648,6 +1790,7 @@
           case 'journal': return user ? renderJournal() : renderAuth();
           case 'editor': return user ? renderEditor() : renderAuth();
           case 'prompts': return renderPrompts();
+          case 'manual': return renderManual();
           case 'settings': return user ? renderSettings() : renderAuth();
           case 'privacy': return renderLegal('privacy');
           case 'terms': return renderLegal('terms');
