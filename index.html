@@ -1293,128 +1293,227 @@
 
       // Homepage
       const renderHome = () => (
-        <div className="space-y-24 sm:space-y-28 pb-20">
-          {/* Hero */}
-          <section className="max-w-3xl mx-auto px-6 pt-20 sm:pt-28 text-center space-y-7">
-            <div className="space-y-5">
-              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">
-                A little space for your everything.
-              </p>
-              <h1 className="font-serif text-4xl sm:text-6xl leading-[1.12] tracking-tight text-[var(--text)]">
-                Dearie, how was your day?
-              </h1>
-              <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg mx-auto">
-                A quiet, end-to-end encrypted digital diary for your thoughts, feelings, and everyday moments you never want to forget.
-              </p>
-            </div>
+        <div className="space-y-20 sm:space-y-28 pb-24">
+          {/* Miuu-Inspired Hero Section */}
+          <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              {/* Left Copy */}
+              <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[#806E63] dark:text-[#DDBBB7]">
+                  <Icon name="Sparkles" size={13} />
+                  A little space for your everything.
+                </span>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
-                className="px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
-              >
-                Start your journal
-              </button>
-              {!isInstalled && (
-                <button
-                  type="button"
-                  onClick={handleInstallClick}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
-                >
-                  <Icon name="Download" size={15} />
-                  Download dearie
-                </button>
-              )}
-            </div>
+                <h1 className="font-serif text-4xl sm:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+                  Dearie, how was
+                  <span className="block italic text-[#806E63] dark:text-[#DDBBB7] mt-1">your day?</span>
+                </h1>
 
-            <p className="text-xs text-[var(--text-muted)]">
-              100% free · Works offline · Stored locally on your device
-            </p>
-          </section>
+                <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg mx-auto lg:mx-0">
+                  A quiet, end-to-end encrypted digital diary for your thoughts, feelings, and everyday moments you never want to forget.
+                </p>
 
-          {/* How It Works (3 Clean Steps) */}
-          <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-10">
-            <div className="text-center space-y-2">
-              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">How it works</p>
-              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Three simple steps to start writing</h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                {
-                  step: '01',
-                  title: 'Open your space',
-                  desc: 'Create your private diary in seconds—no setup, no ads, and no cloud clutter.'
-                },
-                {
-                  step: '02',
-                  title: 'Write freely',
-                  desc: 'Capture your day with rich text, gentle moods, photos, and automatic saving.'
-                },
-                {
-                  step: '03',
-                  title: 'Revisit anytime',
-                  desc: 'Browse old memories by mood, search, or interactive calendar whenever you like.'
-                }
-              ].map((item) => (
-                <div
-                  key={item.step}
-                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 space-y-3"
-                >
-                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--surface-alt)] text-xs font-serif text-[var(--text)]">
-                    {item.step}
-                  </span>
-                  <h3 className="font-serif text-xl text-[var(--text)]">{item.title}</h3>
-                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">{item.desc}</p>
+                <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                    className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
+                  >
+                    Start your journal
+                  </button>
+                  {!isInstalled && (
+                    <button
+                      type="button"
+                      onClick={handleInstallClick}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                    >
+                      <Icon name="Download" size={15} />
+                      Download dearie
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          </section>
 
-          {/* Why You'll Love dearie */}
-          <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-10">
-            <div className="text-center space-y-2">
-              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">You'll love dearie.</h2>
-              <p className="text-sm text-[var(--text-muted)]">Simple, thoughtful, and built for everyday calm.</p>
-            </div>
+                <p className="text-xs text-[var(--text-muted)] pt-1">
+                  Free forever · End-to-end encrypted · Works offline on phone &amp; desktop
+                </p>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              {[
-                { icon: 'Shield', title: 'Private by default', desc: 'Your words stay right inside your browser—no tracking, no external servers.' },
-                { icon: 'Smartphone', title: 'Use on any device', desc: 'Install dearie to your phone or desktop as a fast, offline-ready app.' },
-                { icon: 'Feather', title: 'Distraction-free', desc: 'Warm typography, smooth dark & light modes, and zero visual noise.' }
-              ].map((f, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 p-6 space-y-3"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)]">
-                    <Icon name={f.icon} size={18} />
+              {/* Right Interactive Cozy Mood Card / Jar Preview */}
+              <div className="lg:col-span-5">
+                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 shadow-sm space-y-5">
+                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3.5">
+                    <div>
+                      <p className="font-serif text-xl text-[var(--text)]">
+                        {new Date().toLocaleDateString('en-US', { month: 'long' })}
+                      </p>
+                      <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                        {entries.length > 0 ? `${entries.length} entries tucked in` : 'Your mood jar'}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-[var(--surface-alt)] text-lg">
+                      🫙
+                    </span>
                   </div>
-                  <h3 className="font-serif text-lg text-[var(--text)]">{f.title}</h3>
-                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">{f.desc}</p>
+
+                  {/* Soft Sticker Mood Pills */}
+                  <div className="flex flex-wrap gap-2 justify-center py-4 px-2 rounded-2xl bg-[var(--surface-alt)]/70 border border-dashed border-[var(--border)]">
+                    {MOODS.slice(0, 6).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs border border-black/5 dark:border-white/10 shadow-sm hover:-translate-y-0.5 transition"
+                        style={{ backgroundColor: darkMode ? m.darkColor : m.color, color: darkMode ? '#F2F2F2' : '#34312F' }}
+                      >
+                        <span>{m.emoji}</span>
+                        <span className="font-medium">{m.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="text-center text-xs text-[var(--text-muted)]">
+                    How was today? <span className="text-[var(--text)] font-medium">Pick a mood to start a page.</span>
+                  </p>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Editorial Feature Showcase (Bento Style) */}
+          <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-6">
+            <div className="text-center space-y-2 mb-8">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Everything inside</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Write a little. Keep what matters.</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              {/* Big Card 1: Editor */}
+              <div className="md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-9 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Feather" size={12} /> Write
+                </span>
+                <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">One line on a quiet page, or a whole story.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  A soft, distraction-free editor with bold, italics, headings, lists, quotes, photos, and automatic saving as you write.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-2 text-[11px] text-[var(--text-muted)]">
+                  {['Photos', 'Rich Text', 'Quotes', 'Tags', 'Autosave'].map((chip) => (
+                    <span key={chip} className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)]">
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Card 2: Privacy */}
+              <div className="md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-7 sm:p-9 space-y-4 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Icon name="Lock" size={12} /> Only yours
+                  </span>
+                  <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">End-to-end encrypted.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    No feeds, no followers, no one peeking. Locked with your password using AES-256 encryption right in your browser.
+                  </p>
+                </div>
+                <p className="text-xs font-serif italic text-[var(--text-muted)] pt-3">
+                  Stored locally. Export anytime.
+                </p>
+              </div>
+
+              {/* Card 3: Calendar */}
+              <div className="md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Calendar" size={12} /> Calendar
+                </span>
+                <h3 className="font-serif text-2xl text-[var(--text)]">Your month, at a glance.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  See every day you wrote highlighted on an interactive calendar and jump back into old memories in one tap.
+                </p>
+              </div>
+
+              {/* Card 4: Prompts & Moods */}
+              <div className="md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Sparkles" size={12} /> Daily reflection
+                </span>
+                <h3 className="font-serif text-2xl text-[var(--text)]">Never stare at a blank page.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  Gentle daily writing prompts, a random memory card, and 9 soft moods make building a journaling habit feel calm and effortless.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate('prompts')}
+                    className="text-xs font-medium text-[#806E63] dark:text-[#DDBBB7] hover:underline underline-offset-4"
+                  >
+                    Browse writing prompts →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Compact FAQ Accordion */}
+          <section className="max-w-3xl mx-auto px-5 sm:px-8 space-y-6">
+            <div className="text-center space-y-2">
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Questions, answered.</h2>
+              <p className="text-sm text-[var(--text-muted)]">Everything to know before you write your first page.</p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  q: 'Is dearie free to use?',
+                  a: 'Yes! dearie is completely free, open source, and works right in your browser or installed on your home screen.'
+                },
+                {
+                  q: 'Is my journal really private?',
+                  a: 'Yes. Your entries stay locally in your browser and are protected with AES-256-GCM end-to-end encryption using your password. No one else can read them.'
+                },
+                {
+                  q: 'What happens if I forget my password?',
+                  a: 'Because dearie uses true end-to-end encryption with zero server storage, forgotten passwords cannot be recovered. We recommend keeping your password somewhere safe and downloading JSON backups.'
+                },
+                {
+                  q: 'Can I use dearie offline?',
+                  a: 'Yes! Click "Download dearie" to install it on your phone or laptop—it opens full-screen and works even without internet.'
+                }
+              ].map((item, idx) => (
+                <details
+                  key={idx}
+                  className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4"
+                >
+                  <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-medium text-[var(--text)]">
+                    <span>{item.q}</span>
+                    <span className="text-[var(--text-muted)] transition-transform group-open:rotate-45 text-lg leading-none">+</span>
+                  </summary>
+                  <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-3">
+                    {item.a}
+                  </p>
+                </details>
               ))}
             </div>
           </section>
 
-          {/* Clean Closing Banner */}
+          {/* Warm Closing CTA */}
           <section className="max-w-4xl mx-auto px-5 sm:px-8">
-            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-6">
-              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)] leading-tight">
-                Write freely. Remember forever.
+            <div className="rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-5">
+              <h2 className="font-serif text-3xl sm:text-5xl text-[var(--text)] leading-tight">
+                Start your journal today.
               </h2>
               <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-md mx-auto">
-                Start your first page today and keep your little moments close.
+                Even one line counts. Open a quiet page and keep your little moments close.
               </p>
-              <button
-                type="button"
-                onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
-                className="px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
-              >
-                Start writing
-              </button>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                  className="px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
+                >
+                  Start writing
+                </button>
+              </div>
             </div>
           </section>
         </div>
