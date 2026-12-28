@@ -61,6 +61,19 @@
       padding: 0;
       font-family: 'DM Sans', sans-serif;
     }
+    /* Synchronized, jitter-free theme transitions */
+    .theme-transitioning,
+    .theme-transitioning *,
+    .theme-transitioning *::before,
+    .theme-transitioning *::after {
+      transition:
+        background-color 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+        color 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+        border-color 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+        fill 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+        stroke 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition-delay: 0s !important;
+    }
     .font-serif {
       font-family: 'Playfair Display', Georgia, serif;
     }
@@ -99,6 +112,13 @@
     }
     .animate-fadeIn {
       animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes pageEnter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .page-enter {
+      animation: pageEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @media print {
       header, footer, button, .no-print { display: none !important; }
@@ -531,6 +551,16 @@
         try { localStorage.setItem(STORAGE_KEYS.THEME, darkMode ? 'dark' : 'light'); } catch {}
       }, [darkMode]);
 
+      const toggleTheme = useCallback(() => {
+        const rootEl = document.documentElement;
+        rootEl.classList.add('theme-transitioning');
+        setDarkMode((prev) => !prev);
+        window.clearTimeout(window.__dearieThemeTimer);
+        window.__dearieThemeTimer = window.setTimeout(() => {
+          rootEl.classList.remove('theme-transitioning');
+        }, 320);
+      }, []);
+
       useEffect(() => {
         if (!user) { setEntries([]); return; }
         try {
@@ -807,7 +837,7 @@
             <div className="flex items-center gap-2 sm:gap-3">
               <button
                 type="button"
-                onClick={() => setDarkMode(!darkMode)}
+                onClick={toggleTheme}
                 className="p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
                 aria-label="Toggle theme"
               >
@@ -883,7 +913,6 @@
             <div className="space-y-2.5">
               <h4 className="font-serif text-[var(--text)]">Explore</h4>
               <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
-                <button type="button" onClick={() => navigate('home')} className="hover:text-[var(--text)]">Home</button>
                 <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
                 <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
                 <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
@@ -1494,7 +1523,7 @@
               <h2 className="font-serif text-xl text-[var(--text)]">Appearance</h2>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">{darkMode ? 'Cozy nighttime journal mode' : 'Warm ivory daylight mode'}</p>
             </div>
-            <button type="button" onClick={() => setDarkMode(!darkMode)} className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition">
+            <button type="button" onClick={toggleTheme} className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition">
               <Icon name={darkMode ? 'Sun' : 'Moon'} size={15} /> {darkMode ? 'Light mode' : 'Dark mode'}
             </button>
           </div>
@@ -1572,7 +1601,24 @@
           style={{ backgroundColor: 'var(--bg)', color: 'var(--text)', fontFamily: "'DM Sans', sans-serif" }}
         >
           {renderNavbar()}
-          <main className="flex-1">{renderContent()}</main>
+          {page !== 'home' && page !== 'editor' && (
+            <div className="max-w-6xl w-full mx-auto px-5 sm:px-8 pt-6 no-print">
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition"
+                aria-label="Back to home"
+              >
+                <Icon name="ArrowLeft" size={15} />
+                <span>Back to home</span>
+              </button>
+            </div>
+          )}
+          <main className="flex-1">
+            <div key={page} className="page-enter">
+              {renderContent()}
+            </div>
+          </main>
           {page !== 'editor' && renderFooter()}
           <ConfirmModal {...confirmState} />
           <Toast toast={toast} />
