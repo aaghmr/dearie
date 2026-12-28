@@ -757,36 +757,7 @@
           loadFeed();
         }
       }, [page, loadFeed]);
-
-      const toggleFollowUser = (targetUsername) => {
-        if (!targetUsername) return;
-        const next = myFollowing.includes(targetUsername)
-          ? myFollowing.filter((u) => u !== targetUsername)
-          : [...myFollowing, targetUsername];
-        setMyFollowing(next);
-        try { localStorage.setItem('dearie_following', JSON.stringify(next)); } catch {}
-        showToast(next.includes(targetUsername) ? `Following @${targetUsername}` : `Unfollowed @${targetUsername}`);
-      };
-
-      const toggleBlockUser = (targetUsername) => {
-        if (!targetUsername) return;
-        const next = myBlocks.includes(targetUsername)
-          ? myBlocks.filter((u) => u !== targetUsername)
-          : [...myBlocks, targetUsername];
-        setMyBlocks(next);
-        try { localStorage.setItem('dearie_blocks', JSON.stringify(next)); } catch {}
-        showToast(next.includes(targetUsername) ? `Blocked @${targetUsername}` : `Unblocked @${targetUsername}`);
-      };
-
-      const handleReaction = (postId, value) => {
-        const current = myReactions[postId] || 0;
-        const nextVal = current === value ? 0 : value;
-        const next = { ...myReactions, [postId]: nextVal };
-        setMyReactions(next);
-        try { localStorage.setItem('dearie_reactions', JSON.stringify(next)); } catch {}
-      };
-
-      const handlePublishPost = (e) => {
+      const handlePublishPost = async (e) => {
         e.preventDefault();
         if (!user) {
           setAuthMode('login');
@@ -811,16 +782,45 @@
           reactions: []
         };
         if (composerPublic) {
+          let insertedPost = newPost;
+          let syncedToCloud = false;
+          if (supabaseClient) {
+            try {
+              const payload = {
+                title: composerTitle.trim(),
+                content: body,
+                mood: composerMood,
+                is_public: true
+              };
+              const { data: sessionData } = await supabaseClient.auth.getSession();
+              if (sessionData?.session?.user?.id) {
+                payload.user_id = sessionData.session.user.id;
+              }
+              const { data, error } = await supabaseClient
+                .from('posts')
+                .insert([payload])
+                .select('id, user_id, title, content, mood, is_public, created_at')
+                .single();
+              if (!error && data) {
+                insertedPost = {
+                  ...newPost,
+                  ...data,
+                  profiles: newPost.profiles
+                };
+                syncedToCloud = true;
+              }
+            } catch {}
+          }
           setFeedPosts((prev) => {
-            const next = [newPost, ...prev];
+            const next = [insertedPost, ...prev];
             try {
               const existingLocal = JSON.parse(localStorage.getItem('dearie_feed_posts') || '[]');
-              const updatedLocal = [newPost, ...(Array.isArray(existingLocal) ? existingLocal : [])];
+              const updatedLocal = [insertedPost, ...(Array.isArray(existingLocal) ? existingLocal : [])];
               localStorage.setItem('dearie_feed_posts', JSON.stringify(updatedLocal));
             } catch {}
             return next;
           });
-          showToast('Published to the Feed!');
+          showToast(syncedToCloud ? 'Published worldwide to the Feed!' : 'Published to your Feed!');
         } else {
           const entry = {
             id: generateId(),
@@ -1417,14 +1417,30 @@
               </button>
 
               {user ? (
-                <button
-                  type="button"
-                  onClick={() => navigate('settings')}
-                  className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
-                  aria-label="Settings"
-                >
-                  <Icon name="Settings" size={15} />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('profile')}
+                    className={`hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] transition ${
+                      page === 'profile'
+                        ? 'bg-[var(--surface-alt)] text-[var(--text)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
+                    }`}
+                    aria-label="Profile"
+                    title="Your profile"
+                  >
+                    <Icon name="User" size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('settings')}
+                    className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                    aria-label="Settings"
+                    title="Settings"
+                  >
+                    <Icon name="Settings" size={15} />
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -1464,28 +1480,10 @@
               <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
               {user ? (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => navigate('profile')}
-                    className={`hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] transition ${
-                      page === 'profile'
-                        ? 'bg-[var(--surface-alt)] text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
-                    }`}
-                    aria-label="Profile"
-                    title="Your profile"
-                  >
-                    <Icon name="User" size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('settings')}
-                    className="hidden sm:inline-flex p-2 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
-                    aria-label="Settings"
-                    title="Settings"
-                  >
-                    <Icon name="Settings" size={15} />
-                  </button>
+                  <button type="button" onClick={() => navigate('dashboard')} className="block w-full text-left py-1.5">Dashboard</button>
+                  <button type="button" onClick={() => navigate('journal')} className="block w-full text-left py-1.5">Journal</button>
+                  <button type="button" onClick={() => navigate('profile')} className="block w-full text-left py-1.5">Profile</button>
+                  <button type="button" onClick={() => navigate('settings')} className="block w-full text-left py-1.5">Settings</button>
                 </>
               ) : (
                 <button type="button" onClick={() => { setAuthMode('login'); navigate('auth'); }} className="block w-full text-left py-1.5">Log in</button>
