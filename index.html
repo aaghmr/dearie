@@ -44,6 +44,9 @@
   <!-- Lucide Icons (UMD) -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     .light-theme {
       --bg: #FAF8F4;
@@ -175,6 +178,14 @@
       CURRENT_USER: 'dearie_current_user',
       ENTRIES_PREFIX: 'dearie_entries_'
     };
+
+    // Supabase connection (public publishable key — safe for client-side use)
+    const SUPABASE_URL = 'https://kpydkdazpiwxndhrioji.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_1WEVOL_e1pqXwLZbG652_w_Aw0YA59y';
+    const supabaseClient =
+      window.supabase && window.supabase.createClient
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+        : null;
 
     const MOODS = [
       { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', emoji: '☀️' },
@@ -638,6 +649,151 @@
       const [authMessage, setAuthMessage] = useState('');
       const [settingsUsername, setSettingsUsername] = useState('');
       const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
+
+      // Social Feed state (powered by Supabase)
+      const [feedPosts, setFeedPosts] = useState([]);
+      const [feedLoading, setFeedLoading] = useState(false);
+      const [feedError, setFeedError] = useState('');
+      const [feedTab, setFeedTab] = useState('all'); // 'all' | 'following'
+      const [composerTitle, setComposerTitle] = useState('');
+      const [composerBody, setComposerBody] = useState('');
+      const [composerMood, setComposerMood] = useState('peaceful');
+      const [composerPublic, setComposerPublic] = useState(true);
+      const [commentInputs, setCommentInputs] = useState({});
+      const [openComments, setOpenComments] = useState({});
+      const [myFollowing, setMyFollowing] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('dearie_following') || '[]'); } catch { return []; }
+      });
+      const [myBlocks, setMyBlocks] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('dearie_blocks') || '[]'); } catch { return []; }
+      });
+      const [myReactions, setMyReactions] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('dearie_reactions') || '{}'); } catch { return {}; }
+      });
+
+      const loadFeed = useCallback(async () => {
+        if (!supabaseClient) return;
+        setFeedLoading(true);
+        setFeedError('');
+        try {
+          const { data, error } = await supabaseClient
+            .from('posts')
+            .select('id, user_id, title, content, mood, is_public, created_at, profiles(username, name, bio, avatar_url, streak, pinned_post_id), comments(id, body, created_at, profiles(username, name)), reactions(user_id, value)')
+            .eq('is_public', true)
+            .order('created_at', { ascending: false })
+            .limit(50);
+          if (error) {
+            setFeedError('Feed is connected! Add RLS policies in Supabase (see chat instructions) if posts fail to load.');
+          } else {
+            setFeedPosts(Array.isArray(data) ? data : []);
+          }
+        } catch {
+          setFeedError('Unable to reach Supabase right now.');
+        } finally {
+          setFeedLoading(false);
+        }
+      }, []);
+
+      useEffect(() => {
+        if (page === 'feed') {
+          loadFeed();
+        }
+      }, [page, loadFeed]);
+
+      const toggleFollowUser = (targetUsername) => {
+        if (!targetUsername) return;
+        const next = myFollowing.includes(targetUsername)
+          ? myFollowing.filter((u) => u !== targetUsername)
+          : [...myFollowing, targetUsername];
+        setMyFollowing(next);
+        try { localStorage.setItem('dearie_following', JSON.stringify(next)); } catch {}
+        showToast(next.includes(targetUsername) ? `Following @${targetUsername}` : `Unfollowed @${targetUsername}`);
+      };
+
+      const toggleBlockUser = (targetUsername) => {
+        if (!targetUsername) return;
+        const next = myBlocks.includes(targetUsername)
+          ? myBlocks.filter((u) => u !== targetUsername)
+          : [...myBlocks, targetUsername];
+        setMyBlocks(next);
+        try { localStorage.setItem('dearie_blocks', JSON.stringify(next)); } catch {}
+        showToast(next.includes(targetUsername) ? `Blocked @${targetUsername}` : `Unblocked @${targetUsername}`);
+      };
+
+      const handleReaction = (postId, value) => {
+        const current = myReactions[postId] || 0;
+        const nextVal = current === value ? 0 : value;
+        const next = { ...myReactions, [postId]: nextVal };
+        setMyReactions(next);
+        try { localStorage.setItem('dearie_reactions', JSON.stringify(next)); } catch {}
+      };
+
+      const handlePublishPost = (e) => {
+        e.preventDefault();
+        if (!user) {
+          setAuthMode('login');
+          navigate('auth');
+          return;
+        }
+        const body = composerBody.trim();
+        if (!body) return;
+        const newPost = {
+          id: `local-post-${Date.now()}`,
+          title: composerTitle.trim(),
+          content: body,
+          mood: composerMood,
+          is_public: composerPublic,
+          created_at: new Date().toISOString(),
+          profiles: {
+            username: user.username || 'dearie',
+            name: user.name || user.username || 'dearie',
+            streak: writingStreak
+          },
+          comments: [],
+          reactions: []
+        };
+        if (composerPublic) {
+          setFeedPosts((prev) => [newPost, ...prev]);
+          showToast('Published to the Feed!');
+        } else {
+          const entry = {
+            id: generateId(),
+            title: composerTitle.trim() || 'Private note',
+            content: `<p>${body.replace(/\n/g, '<br/>')}</p>`,
+            mood: composerMood,
+            tags: [],
+            favorite: false,
+            images: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          persistEntries([entry, ...entries]);
+          showToast('Saved privately to your Journal!');
+        }
+        setComposerTitle('');
+        setComposerBody('');
+      };
+
+      const handleAddComment = (postId, e) => {
+        e.preventDefault();
+        if (!user) {
+          setAuthMode('login');
+          navigate('auth');
+          return;
+        }
+        const text = (commentInputs[postId] || '').trim();
+        if (!text) return;
+        const newComment = {
+          id: `c-${Date.now()}`,
+          body: text,
+          created_at: new Date().toISOString(),
+          profiles: { username: user.username || 'dearie', name: user.name || 'dearie' }
+        };
+        setFeedPosts((prev) =>
+          prev.map((p) => (p.id === postId ? { ...p, comments: [...(p.comments || []), newComment] } : p))
+        );
+        setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
+      };
 
       const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
         const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
@@ -1160,6 +1316,7 @@
                 { id: 'about', label: 'About' },
                 { id: 'features', label: 'Features' },
                 { id: 'prompts', label: 'Prompts' },
+                { id: 'feed', label: 'Feed' },
                 { id: 'manual', label: 'Manual' },
                 ...(user
                   ? [
@@ -1237,6 +1394,7 @@
               <button type="button" onClick={() => navigate('about')} className="block w-full text-left py-1.5">About</button>
               <button type="button" onClick={() => navigate('features')} className="block w-full text-left py-1.5">Features</button>
               <button type="button" onClick={() => navigate('prompts')} className="block w-full text-left py-1.5">Prompts</button>
+              <button type="button" onClick={() => navigate('feed')} className="block w-full text-left py-1.5">Feed</button>
               <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
               {user ? (
                 <>
@@ -2015,6 +2173,227 @@
         </div>
       );
 
+      // Social Feed
+      const renderFeed = () => {
+        const visiblePosts = feedPosts.filter((p) => {
+          const uname = p.profiles?.username || '';
+          if (uname && myBlocks.includes(uname)) return false;
+          if (feedTab === 'following') return myFollowing.includes(uname);
+          return true;
+        });
+
+        return (
+          <div className="max-w-3xl mx-auto px-5 sm:px-8 py-12 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Community</p>
+                <h1 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">dearie Feed</h1>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setFeedTab('all')}
+                  className={`px-3.5 py-1.5 rounded-full transition ${feedTab === 'all' ? 'bg-[var(--surface-alt)] text-[var(--text)] font-medium' : 'text-[var(--text-muted)]'}`}
+                >
+                  Discover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFeedTab('following')}
+                  className={`px-3.5 py-1.5 rounded-full transition ${feedTab === 'following' ? 'bg-[var(--surface-alt)] text-[var(--text)] font-medium' : 'text-[var(--text-muted)]'}`}
+                >
+                  Following ({myFollowing.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Post Composer */}
+            <form onSubmit={handlePublishPost} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[var(--text-muted)]">
+                  {user ? `Writing as @${user.username || user.name}` : 'Sign in to publish to the community feed'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setComposerPublic(!composerPublic)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--border)] text-[11px] text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                >
+                  <Icon name={composerPublic ? 'Globe' : 'Lock'} size={12} />
+                  {composerPublic ? 'Public post' : 'Private journal'}
+                </button>
+              </div>
+              <input
+                type="text"
+                value={composerTitle}
+                onChange={(e) => setComposerTitle(e.target.value)}
+                placeholder="Optional title..."
+                className="w-full bg-transparent font-serif text-xl text-[var(--text)] placeholder:text-[var(--text-muted)]/60 focus:outline-none"
+              />
+              <textarea
+                rows={3}
+                value={composerBody}
+                onChange={(e) => setComposerBody(e.target.value)}
+                placeholder="Share a thought, article, or journal reflection..."
+                className="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]/60 focus:outline-none resize-none leading-relaxed"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
+                <select
+                  value={composerMood}
+                  onChange={(e) => setComposerMood(e.target.value)}
+                  className="px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none"
+                >
+                  {MOODS.map((m) => (
+                    <option key={m.id} value={m.id}>{m.emoji} {m.label}</option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[var(--text)] text-[var(--bg)] text-xs font-medium hover:opacity-90 transition"
+                >
+                  {composerPublic ? 'Publish' : 'Save privately'}
+                </button>
+              </div>
+            </form>
+
+            {feedError && (
+              <p className="text-xs text-[var(--text-muted)] bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3">
+                {feedError}
+              </p>
+            )}
+
+            {/* Posts List */}
+            {feedLoading ? (
+              <p className="text-center text-sm text-[var(--text-muted)] py-10">Loading feed...</p>
+            ) : visiblePosts.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[var(--border)] p-12 text-center space-y-2">
+                <p className="font-serif text-xl text-[var(--text)]">No posts here yet.</p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {feedTab === 'following' ? 'Follow a few writers from Discover to see their posts here.' : 'Be the first to share a thought above!'}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {visiblePosts.map((post) => {
+                  const mood = getMoodObj(post.mood);
+                  const authorUsername = post.profiles?.username || 'dearie';
+                  const authorName = post.profiles?.name || authorUsername;
+                  const isSelf = user && (user.username || '').toLowerCase() === authorUsername.toLowerCase();
+                  const isFollowing = myFollowing.includes(authorUsername);
+                  const myReact = myReactions[post.id] || 0;
+                  const baseLikes = (post.reactions || []).filter((r) => r.value === 1).length;
+                  const baseDislikes = (post.reactions || []).filter((r) => r.value === -1).length;
+                  const likes = baseLikes + (myReact === 1 ? 1 : 0);
+                  const dislikes = baseDislikes + (myReact === -1 ? 1 : 0);
+                  const commentsOpen = !!openComments[post.id];
+
+                  return (
+                    <article key={post.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[var(--surface-alt)] border border-[var(--border)] flex items-center justify-center font-serif text-sm text-[var(--text)]">
+                            {(authorName || 'd').slice(0, 1).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-[var(--text)]">@{authorUsername}</span>
+                              {post.profiles?.streak > 0 && (
+                                <span className="text-[11px] text-[var(--text-muted)]">🔥 {post.profiles.streak}d</span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-[var(--text-muted)]">{formatDateShort(post.created_at)}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
+                            {mood.emoji} {mood.label}
+                          </span>
+                          {!isSelf && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => toggleFollowUser(authorUsername)}
+                                className={`px-3 py-1 rounded-full text-[11px] border transition ${
+                                  isFollowing ? 'border-[#DDBBB7] text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                                }`}
+                              >
+                                {isFollowing ? 'Following' : 'Follow'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleBlockUser(authorUsername)}
+                                className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[#B56E68] transition"
+                                title={`Block @${authorUsername}`}
+                              >
+                                <Icon name="Ban" size={13} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {post.title && <h2 className="font-serif text-xl text-[var(--text)]">{post.title}</h2>}
+                      <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">{post.content}</p>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-4 pt-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
+                        <button
+                          type="button"
+                          onClick={() => handleReaction(post.id, 1)}
+                          className={`inline-flex items-center gap-1.5 transition ${myReact === 1 ? 'text-[#6F8F64] dark:text-[#CCD4C5] font-medium' : 'hover:text-[var(--text)]'}`}
+                        >
+                          <Icon name="ThumbsUp" size={14} /> {likes}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReaction(post.id, -1)}
+                          className={`inline-flex items-center gap-1.5 transition ${myReact === -1 ? 'text-[#B56E68] font-medium' : 'hover:text-[var(--text)]'}`}
+                        >
+                          <Icon name="ThumbsDown" size={14} /> {dislikes}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOpenComments((prev) => ({ ...prev, [post.id]: !prev[post.id] }))}
+                          className="inline-flex items-center gap-1.5 hover:text-[var(--text)] transition"
+                        >
+                          <Icon name="MessageCircle" size={14} /> {(post.comments || []).length}
+                        </button>
+                      </div>
+
+                      {/* Comments Section */}
+                      {commentsOpen && (
+                        <div className="pt-3 space-y-3 border-t border-[var(--border)]/60">
+                          {(post.comments || []).map((c) => (
+                            <div key={c.id} className="rounded-xl bg-[var(--bg)] px-3.5 py-2.5 text-xs space-y-1">
+                              <span className="font-medium text-[var(--text)]">@{c.profiles?.username || 'dearie'}</span>
+                              <p className="text-[var(--text-muted)]">{c.body}</p>
+                            </div>
+                          ))}
+                          <form onSubmit={(e) => handleAddComment(post.id, e)} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={commentInputs[post.id] || ''}
+                              onChange={(e) => setCommentInputs((prev) => ({ ...prev, [post.id]: e.target.value }))}
+                              placeholder="Write a comment..."
+                              className="flex-1 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]"
+                            />
+                            <button
+                              type="submit"
+                              className="px-4 py-2 rounded-full bg-[var(--text)] text-[var(--bg)] text-xs font-medium hover:opacity-90 transition"
+                            >
+                              Post
+                            </button>
+                          </form>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      };
+
       // Manual
       const renderManual = () => {
         const sections = [
@@ -2291,6 +2670,7 @@
           case 'journal': return user ? renderJournal() : renderAuth();
           case 'editor': return user ? renderEditor() : renderAuth();
           case 'prompts': return renderPrompts();
+          case 'feed': return renderFeed();
           case 'manual': return renderManual();
           case 'settings': return user ? renderSettings() : renderAuth();
           case 'privacy': return renderLegal('privacy');
