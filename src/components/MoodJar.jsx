@@ -12,54 +12,19 @@ import {
   RotateCcw,
   Shuffle
 } from 'lucide-react';
-import { MOODS } from '../utils/constants.js';
 
-const ICON_MAP = {
-  Sun,
-  Feather,
-  Heart,
-  Flower2,
-  Sparkles,
-  Moon,
-  CloudRain,
-  Wind,
-  Coffee
-};
-
-export const MoodIcon = ({ name, size = 14, className = '' }) => {
-  const IconComp = ICON_MAP[name] || Sparkles;
-  return <IconComp size={size} className={className} />;
-};
-
-const JAR_WIDTH = 280;
-const JAR_HEIGHT = 270;
-const ORB_RADIUS = 22;
-
-export default function MoodJar({ darkMode, onWriteWithMood }) {
-  const [orbs, setOrbs] = useState([
-    { id: 'init-1', moodId: 'peaceful', x: 100, y: 210, vx: 0, vy: 0 },
-    { id: 'init-2', moodId: 'happy', x: 155, y: 215, vx: 0, vy: 0 },
-    { id: 'init-3', moodId: 'grateful', x: 130, y: 165, vx: 0, vy: 0 }
-  ]);
-  const [draggingId, setDraggingId] = useState(null);
-  const jarRef = useRef(null);
-  const dragOffsetRef = useRef({ x: 0, y: 0, lastX: 0, lastY: 0 });
-  const rafRef = useRef(null);
-
-  const dropMood = useCallback((moodId) => {
-    setOrbs((prev) => {
-      if (prev.length >= 24) return prev;
-      return [
-        ...prev,
-        {
-          id: `${moodId}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          moodId,
-          x: JAR_WIDTH / 2 + (Math.random() - 0.5) * 90,
-          y: 34,
-          vx: (Math.random() - 0.5) * 3.2,
-          vy: 1.5
-        }
-      ];
+// Inlined mood definitions so this component compiles cleanly in any preview environment
+const MOODS = [
+  { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', icon: 'Sun' },
+  { id: 'peaceful', label: 'Peaceful', color: '#CCD4C5', darkColor: '#485443', icon: 'Feather' },
+  { id: 'grateful', label: 'Grateful', color: '#DDBBB7', darkColor: '#634340', icon: 'Heart' },
+  { id: 'loved', label: 'Loved', color: '#EBD3D3', darkColor: '#6E464C', icon: 'Flower2' },
+  { id: 'excited', label: 'Excited', color: '#F0DEC4', darkColor: '#695638', icon: 'Sparkles' },
+  { id: 'tired', label: 'Tired', color: '#DEDAD3', darkColor: '#4D4842', icon: 'Moon' },
+  { id: 'sad', label: 'Sad', color: '#CFD8DC', darkColor: '#424E54', icon: 'CloudRain' },
+  { id: 'anxious', label: 'Anxious', color: '#E3D5CA', darkColor: '#594A40', icon: 'Wind' },
+  { id: 'neutral', label: 'Neutral', color: '#EAE5DD', darkColor: '#4A453E', icon: 'Coffee' }
+];
     });
   }, []);
 
