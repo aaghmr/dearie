@@ -25,6 +25,54 @@ const MOODS = [
   { id: 'anxious', label: 'Anxious', color: '#E3D5CA', darkColor: '#594A40', icon: 'Wind' },
   { id: 'neutral', label: 'Neutral', color: '#EAE5DD', darkColor: '#4A453E', icon: 'Coffee' }
 ];
+
+const ICON_MAP = {
+  Sun,
+  Feather,
+  Heart,
+  Flower2,
+  Sparkles,
+  Moon,
+  CloudRain,
+  Wind,
+  Coffee
+};
+
+export const MoodIcon = ({ name, size = 14, className = '' }) => {
+  const Icon = ICON_MAP[name] || Sparkles;
+  return <Icon size={size} className={className} />;
+};
+
+const JAR_WIDTH = 280;
+const JAR_HEIGHT = 260;
+const ORB_RADIUS = 22;
+
+export default function MoodJar({ darkMode = false, onWriteWithMood }) {
+  const [orbs, setOrbs] = useState([
+    { id: 'init-1', moodId: 'peaceful', x: 90, y: 200, vx: 0, vy: 0 },
+    { id: 'init-2', moodId: 'happy', x: 145, y: 185, vx: 0, vy: 0 },
+    { id: 'init-3', moodId: 'grateful', x: 195, y: 205, vx: 0, vy: 0 }
+  ]);
+  const [draggingId, setDraggingId] = useState(null);
+  const jarRef = useRef(null);
+  const rafRef = useRef(null);
+  const dragOffsetRef = useRef({ x: 0, y: 0, lastX: 0, lastY: 0 });
+
+  const dropMood = useCallback((moodId) => {
+    setOrbs((prev) => {
+      if (prev.length >= 24) return prev;
+      const x = JAR_WIDTH / 2 + (Math.random() - 0.5) * 90;
+      return [
+        ...prev,
+        {
+          id: `orb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          moodId,
+          x,
+          y: ORB_RADIUS + 14,
+          vx: (Math.random() - 0.5) * 4,
+          vy: 1
+        }
+      ];
     });
   }, []);
 
