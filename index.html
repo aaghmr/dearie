@@ -127,6 +127,30 @@
     .page-enter {
       animation: pageEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
+    /* Smooth scrolling & subtle scroll-reveal animations */
+    html {
+      scroll-behavior: smooth;
+    }
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition:
+        opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .reveal-delay-1 { transition-delay: 0.08s; }
+    .reveal-delay-2 { transition-delay: 0.16s; }
+    .reveal-delay-3 { transition-delay: 0.24s; }
+    .reveal-delay-4 { transition-delay: 0.32s; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+    }
     @media print {
       header, footer, button, .no-print { display: none !important; }
     }
@@ -177,15 +201,15 @@
     };
 
     const MOODS = [
-      { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', emoji: '☀️' },
-      { id: 'peaceful', label: 'Peaceful', color: '#CCD4C5', darkColor: '#485443', emoji: '🌿' },
-      { id: 'grateful', label: 'Grateful', color: '#DDBBB7', darkColor: '#634340', emoji: '🤍' },
-      { id: 'loved', label: 'Loved', color: '#EBD3D3', darkColor: '#6E464C', emoji: '🌸' },
-      { id: 'excited', label: 'Excited', color: '#F0DEC4', darkColor: '#695638', emoji: '✨' },
-      { id: 'tired', label: 'Tired', color: '#DEDAD3', darkColor: '#4D4842', emoji: '🌙' },
-      { id: 'sad', label: 'Sad', color: '#CFD8DC', darkColor: '#424E54', emoji: '🌧️' },
-      { id: 'anxious', label: 'Anxious', color: '#E3D5CA', darkColor: '#594A40', emoji: '🍃' },
-      { id: 'neutral', label: 'Neutral', color: '#EAE5DD', darkColor: '#4A453E', emoji: '☕' }
+      { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', icon: 'Sun' },
+      { id: 'peaceful', label: 'Peaceful', color: '#CCD4C5', darkColor: '#485443', icon: 'Leaf' },
+      { id: 'grateful', label: 'Grateful', color: '#DDBBB7', darkColor: '#634340', icon: 'Heart' },
+      { id: 'loved', label: 'Loved', color: '#EBD3D3', darkColor: '#6E464C', icon: 'Flower2' },
+      { id: 'excited', label: 'Excited', color: '#F0DEC4', darkColor: '#695638', icon: 'Sparkles' },
+      { id: 'tired', label: 'Tired', color: '#DEDAD3', darkColor: '#4D4842', icon: 'Moon' },
+      { id: 'sad', label: 'Sad', color: '#CFD8DC', darkColor: '#424E54', icon: 'CloudRain' },
+      { id: 'anxious', label: 'Anxious', color: '#E3D5CA', darkColor: '#594A40', icon: 'Wind' },
+      { id: 'neutral', label: 'Neutral', color: '#EAE5DD', darkColor: '#4A453E', icon: 'Coffee' }
     ];
 
     const WRITING_PROMPTS = [
@@ -711,28 +735,53 @@
       }, [darkMode]);
 
       const toggleTheme = useCallback(() => {
-        const rootEl = document.documentElement;
-        rootEl.classList.add('theme-transitioning');
+        const root = document.documentElement;
+        root.classList.add('theme-transitioning');
         setDarkMode((prev) => !prev);
-        window.clearTimeout(window.__dearieThemeTimer);
-        window.__dearieThemeTimer = window.setTimeout(() => {
-          rootEl.classList.remove('theme-transitioning');
+        setTimeout(() => {
+          root.classList.remove('theme-transitioning');
         }, 320);
       }, []);
 
+      // Subtle scroll-reveal observer for the homepage
       useEffect(() => {
-        if (!user) { setEntries([]); return; }
-        setSettingsUsername(user.username || user.email || '');
-        setSettingsUsernameMsg('');
+        if (page !== 'home') return;
+        const els = document.querySelectorAll('.reveal');
+        if (!els.length) return;
+        if (!('IntersectionObserver' in window)) {
+          els.forEach((el) => el.classList.add('is-visible'));
+          return;
+        }
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+        );
+        els.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+      }, [page]);
+
+      // Load and decrypt entries for current user
+      useEffect(() => {
         let cancelled = false;
         const loadUserEntries = async () => {
+          if (!user) {
+            if (!cancelled) setEntries([]);
+            return;
+          }
           try {
             const userKey = user.username || user.email;
             const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
             const raw = localStorage.getItem(key);
             if (!raw) {
               if (!cancelled) setEntries(DEMO_ENTRIES);
-              if (encryptionKeyRef.current) {
+              if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
                 const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
                 localStorage.setItem(key, encrypted);
               } else {
@@ -1338,8 +1387,8 @@
                         {entries.length > 0 ? `${entries.length} entries tucked in` : 'Your mood jar'}
                       </p>
                     </div>
-                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-[var(--surface-alt)] text-lg">
-                      🫙
+                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-[var(--surface-alt)] text-[#806E63] dark:text-[#DDBBB7]">
+                      <Icon name="BookHeart" size={18} />
                     </span>
                   </div>
 
@@ -1353,7 +1402,7 @@
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs border border-black/5 dark:border-white/10 shadow-sm hover:-translate-y-0.5 transition"
                         style={{ backgroundColor: darkMode ? m.darkColor : m.color, color: darkMode ? '#F2F2F2' : '#34312F' }}
                       >
-                        <span>{m.emoji}</span>
+                        <Icon name={m.icon} size={13} />
                         <span className="font-medium">{m.label}</span>
                       </button>
                     ))}
@@ -1369,14 +1418,14 @@
 
           {/* Editorial Feature Showcase (Bento Style) */}
           <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-6">
-            <div className="text-center space-y-2 mb-8">
+            <div className="reveal text-center space-y-2 mb-8">
               <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Everything inside</p>
               <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Write a little. Keep what matters.</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
               {/* Big Card 1: Editor */}
-              <div className="md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-9 space-y-4">
+              <div className="reveal reveal-delay-1 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-9 space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   <Icon name="Feather" size={12} /> Write
                 </span>
@@ -1394,7 +1443,7 @@
               </div>
 
               {/* Card 2: Privacy */}
-              <div className="md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-7 sm:p-9 space-y-4 flex flex-col justify-between">
+              <div className="reveal reveal-delay-2 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-7 sm:p-9 space-y-4 flex flex-col justify-between">
                 <div className="space-y-3">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                     <Icon name="Lock" size={12} /> Only yours
@@ -1410,7 +1459,7 @@
               </div>
 
               {/* Card 3: Calendar */}
-              <div className="md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
+              <div className="reveal reveal-delay-3 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   <Icon name="Calendar" size={12} /> Calendar
                 </span>
@@ -1421,7 +1470,7 @@
               </div>
 
               {/* Card 4: Prompts & Moods */}
-              <div className="md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-4">
+              <div className="reveal reveal-delay-4 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
                   <Icon name="Sparkles" size={12} /> Daily reflection
                 </span>
@@ -1444,7 +1493,7 @@
 
           {/* Compact FAQ Accordion */}
           <section className="max-w-3xl mx-auto px-5 sm:px-8 space-y-6">
-            <div className="text-center space-y-2">
+            <div className="reveal text-center space-y-2">
               <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Questions, answered.</h2>
               <p className="text-sm text-[var(--text-muted)]">Everything to know before you write your first page.</p>
             </div>
@@ -1470,7 +1519,7 @@
               ].map((item, idx) => (
                 <details
                   key={idx}
-                  className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4"
+                  className={`reveal reveal-delay-${Math.min(idx + 1, 4)} group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4`}
                 >
                   <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-medium text-[var(--text)]">
                     <span>{item.q}</span>
@@ -1486,7 +1535,7 @@
 
           {/* Warm Closing CTA */}
           <section className="max-w-4xl mx-auto px-5 sm:px-8">
-            <div className="rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-5">
+            <div className="reveal rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-5">
               <h2 className="font-serif text-3xl sm:text-5xl text-[var(--text)] leading-tight">
                 Start your journal today.
               </h2>
@@ -1864,7 +1913,9 @@
                             <div className="flex items-center justify-between mb-1.5">
                               <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
                               <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>{mood.emoji} {mood.label}</span>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
+                                  <Icon name={mood.icon} size={11} /> {mood.label}
+                                </span>
                                 <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
                                   <Icon name="Star" size={14} fill={entry.favorite ? '#DDBBB7' : 'none'} className={entry.favorite ? 'text-[#DDBBB7]' : ''} />
                                 </button>
@@ -1915,7 +1966,7 @@
             <div className="flex flex-wrap items-center gap-2">
               <select value={filterMood} onChange={(e) => setFilterMood(e.target.value)} className="px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
                 <option value="all">All moods</option>
-                {MOODS.map((m) => <option key={m.id} value={m.id}>{m.emoji} {m.label}</option>)}
+                {MOODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
                 <option value="newest">Newest first</option>
@@ -1949,8 +2000,8 @@
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
                         <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
-                            {mood.emoji} {mood.label}
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
+                            <Icon name={mood.icon} size={11} /> {mood.label}
                           </span>
                           <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
                             <Icon name="Star" size={14} fill={entry.favorite ? '#DDBBB7' : 'none'} className={entry.favorite ? 'text-[#DDBBB7]' : ''} />
@@ -1999,7 +2050,9 @@
             <article className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-12 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--border)]">
                 <p className="font-serif italic text-sm text-[var(--text-muted)]">{activeEntry ? formatDateLong(activeEntry.createdAt) : formatDateLong(new Date().toISOString())}</p>
-                <span className="px-3 py-1 rounded-full text-xs self-start" style={{ backgroundColor: darkMode ? activeMood.darkColor : activeMood.color }}>{activeMood.emoji} {activeMood.label}</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs self-start" style={{ backgroundColor: darkMode ? activeMood.darkColor : activeMood.color }}>
+                  <Icon name={activeMood.icon} size={12} /> {activeMood.label}
+                </span>
               </div>
               <input type="text" value={editorTitle} onChange={(e) => { setEditorTitle(e.target.value); scheduleAutosave({ title: e.target.value }); }} placeholder="Give this day a title..." className="w-full bg-transparent font-serif text-3xl sm:text-4xl text-[var(--text)] placeholder:text-[var(--text-muted)]/45 focus:outline-none" />
               <div className="flex flex-wrap items-center gap-1 py-2 border-y border-[var(--border)]/70">
@@ -2045,8 +2098,8 @@
                 <p className="text-xs uppercase tracking-widest text-[var(--text-muted)]">How are you feeling?</p>
                 <div className="flex flex-wrap gap-2">
                   {MOODS.map((m) => (
-                    <button key={m.id} type="button" onClick={() => { setEditorMood(m.id); saveCurrentEntry({ mood: m.id }); }} className={`px-3 py-1.5 rounded-full text-xs border transition ${editorMood === m.id ? 'border-[#806E63] dark:border-[#DDBBB7] font-medium' : 'border-[var(--border)] opacity-75 hover:opacity-100'}`} style={{ backgroundColor: editorMood === m.id ? (darkMode ? m.darkColor : m.color) : 'transparent' }}>
-                      {m.emoji} {m.label}
+                    <button key={m.id} type="button" onClick={() => { setEditorMood(m.id); saveCurrentEntry({ mood: m.id }); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${editorMood === m.id ? 'border-[#806E63] dark:border-[#DDBBB7] font-medium' : 'border-[var(--border)] opacity-75 hover:opacity-100'}`} style={{ backgroundColor: editorMood === m.id ? (darkMode ? m.darkColor : m.color) : 'transparent' }}>
+                      <Icon name={m.icon} size={12} /> {m.label}
                     </button>
                   ))}
                 </div>
@@ -2665,7 +2718,7 @@
             <div className="flex flex-wrap gap-2">
               {MOODS.filter((m) => moodCounts[m.id]).map((m) => (
                 <div key={m.id} className="px-3.5 py-1.5 rounded-full text-xs flex items-center gap-1.5" style={{ backgroundColor: darkMode ? m.darkColor : m.color }}>
-                  <span>{m.emoji}</span><span>{m.label}</span><span className="font-semibold ml-1">{moodCounts[m.id]}</span>
+                  <Icon name={m.icon} size={12} /><span>{m.label}</span><span className="font-semibold ml-1">{moodCounts[m.id]}</span>
                 </div>
               ))}
               {Object.keys(moodCounts).length === 0 && (
