@@ -285,24 +285,28 @@
       handleAddTag,
       voiceSupported,
       isListening,
+      isVoiceStarting,
       voiceInterim,
       voiceLang,
       voiceError,
       setVoiceError,
+      canUndoVoice,
       toggleVoiceRecording,
       stopVoiceRecording,
       handleVoiceLangChange,
+      undoLastVoicePhrase,
       navigate
     } = ctx;
 
     const words = countWords(editorContent);
     const activeMood = getMoodObj(editorMood);
     const hasCurrentLang = VOICE_LANGUAGES.some((l) => l.code === voiceLang);
+    const voiceActive = isListening || isVoiceStarting;
 
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-6">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => { stopVoiceRecording(); saveCurrentEntry(); navigate('journal'); }} className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition">
+          <button type="button" onClick={() => { stopVoiceRecording(true); saveCurrentEntry(); navigate('journal'); }} className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition">
             <Icon name="ArrowLeft" size={16} /> Back to journal
           </button>
           <div className="flex items-center gap-2">
@@ -338,7 +342,14 @@
               { icon: 'ListOrdered', cmd: 'insertOrderedList', label: 'Numbers' },
               { icon: 'Quote', cmd: 'formatBlock', val: 'BLOCKQUOTE', label: 'Quote' }
             ].map((tool, i) => (
-              <button key={i} type="button" onClick={() => handleExecCommand(tool.cmd, tool.val || null)} className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition" title={tool.label}>
+              <button
+                key={i}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleExecCommand(tool.cmd, tool.val || null)}
+                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                title={tool.label}
+              >
                 <Icon name={tool.icon} size={15} />
               </button>
             ))}
@@ -346,22 +357,26 @@
             <div className="ml-auto flex items-center gap-1.5">
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={toggleVoiceRecording}
-                className={`px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 text-xs transition ${
-                  isListening
-                    ? 'bg-[#B56E68] text-white shadow-sm'
+                className={`px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium transition ${
+                  voiceActive
+                    ? 'bg-[#E25A6B] text-white shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
                 }`}
-                title={voiceSupported ? (isListening ? 'Stop voice typing' : 'Speak to write') : 'Voice typing works in Chrome, Safari, or Edge'}
-                aria-pressed={isListening}
+                style={voiceActive ? { boxShadow: '0 0 16px rgba(255, 107, 122, 0.45)' } : undefined}
+                title={voiceSupported ? (voiceActive ? 'Stop voice typing' : 'Speak to write') : 'Voice typing works in Chrome, Safari, or Edge'}
+                aria-pressed={voiceActive}
               >
                 <span className="relative inline-flex items-center justify-center">
-                  {isListening && (
+                  {voiceActive && (
                     <span className="absolute inline-flex h-full w-full rounded-full bg-white/60 opacity-75 animate-ping" />
                   )}
-                  <Icon name={isListening ? 'MicOff' : 'Mic'} size={14} />
+                  <Icon name={voiceActive ? 'MicOff' : 'Mic'} size={14} />
                 </span>
-                <span className="hidden sm:inline">{isListening ? 'Stop' : 'Speak'}</span>
+                <span className="hidden sm:inline">
+                  {isVoiceStarting ? 'Starting…' : isListening ? 'Stop' : 'Speak'}
+                </span>
               </button>
 
               <label className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition cursor-pointer inline-flex items-center gap-1.5 text-xs">
@@ -372,18 +387,42 @@
             </div>
           </div>
 
-          {/* Live Voice-to-Text Listening Bar */}
-          {isListening && (
-            <div className="rounded-2xl border border-[#DDBBB7]/60 bg-[var(--surface-alt)] px-4 py-3 space-y-2 animate-fadeIn">
+          {/* Upgraded Live Voice-to-Text Dictation Bar */}
+          {voiceActive && (
+            <div className="rounded-2xl border border-[#FFB8C9]/55 bg-[var(--surface-alt)] px-4 py-3.5 space-y-2.5 animate-fadeIn">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-medium text-[var(--text)]">
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B56E68] opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#B56E68]" />
+                <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--text)]">
+                  {/* Smooth animated audio wave bars */}
+                  <div className="flex items-center gap-[3px] h-4" aria-hidden="true">
+                    {[0, 0.16, 0.32, 0.12].map((delay, idx) => (
+                      <span
+                        key={idx}
+                        className={`voice-wave-bar ${voiceInterim ? 'is-speaking' : ''}`}
+                        style={{ animationDelay: `${delay}s` }}
+                      />
+                    ))}
+                  </div>
+                  <span>
+                    {isVoiceStarting
+                      ? 'Opening microphone…'
+                      : voiceInterim
+                        ? 'Transcribing live…'
+                        : 'Listening… speak naturally'}
                   </span>
-                  <span>Listening… speak naturally</span>
                 </div>
+
                 <div className="flex items-center gap-2">
+                  {canUndoVoice && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={undoLastVoicePhrase}
+                      className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition"
+                      title="Undo last spoken phrase"
+                    >
+                      Undo last
+                    </button>
+                  )}
                   <select
                     value={voiceLang}
                     onChange={(e) => handleVoiceLangChange(e.target.value)}
@@ -397,16 +436,22 @@
                   </select>
                   <button
                     type="button"
-                    onClick={stopVoiceRecording}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => stopVoiceRecording(true)}
                     className="px-3 py-1 rounded-full bg-[var(--text)] text-[var(--bg)] text-[11px] font-medium hover:opacity-90 transition"
                   >
                     Done
                   </button>
                 </div>
               </div>
-              {voiceInterim && (
-                <p className="text-xs italic text-[var(--text-muted)] leading-relaxed">
+
+              {voiceInterim ? (
+                <p className="text-sm font-serif italic text-[var(--text)] leading-relaxed bg-[var(--surface)]/70 rounded-xl px-3 py-2 border border-[var(--border)]/60">
                   “{voiceInterim}…”
+                </p>
+              ) : (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Tip: Say <span className="text-[var(--text)]">“period”</span>, <span className="text-[var(--text)]">“comma”</span>, <span className="text-[var(--text)]">“question mark”</span>, or <span className="text-[var(--text)]">“new paragraph”</span> as you speak.
                 </p>
               )}
             </div>
