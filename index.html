@@ -357,6 +357,17 @@
         const ct = Uint8Array.from(atob(parsed.ct), (c) => c.charCodeAt(0));
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
         return JSON.parse(new TextDecoder().decode(plain));
+      },
+      async createVerifier(key) {
+        return this.encryptJson({ check: 'dearie-valid' }, key);
+      },
+      async verifyKey(verifier, key) {
+        try {
+          const decoded = await this.decryptJson(verifier, key);
+          return !!(decoded && decoded.check === 'dearie-valid');
+        } catch {
+          return false;
+        }
       }
     };
 
@@ -1151,12 +1162,14 @@
               return;
             }
             const salt = E2EE.generateSalt();
-            encryptionKeyRef.current = await E2EE.deriveKey(authPassword, salt);
+            const derivedKey = await E2EE.deriveKey(authPassword, salt);
+            const verifier = await E2EE.createVerifier(derivedKey);
+            encryptionKeyRef.current = derivedKey;
             const newUser = {
               name: authName.trim() || username,
               username,
-              password: authPassword,
-              salt
+              salt,
+              verifier
             };
             localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([...users, newUser]));
             localStorage.setItem(
@@ -1168,24 +1181,37 @@
             navigate('dashboard');
           } else {
             const found = users.find(
-              (u) =>
-                (u.username || '').toLowerCase() === username &&
-                u.password === authPassword
+              (u) => (u.username || '').toLowerCase() === username
             );
             if (!found) {
               setAuthMessage('Incorrect username or password. Please try again.');
               return;
             }
-            // Ensure legacy accounts receive a salt and derive the in-memory E2EE key
-            let salt = found.salt;
-            if (!salt) {
-              salt = E2EE.generateSalt();
-              const updatedUsers = users.map((u) =>
-                (u.username || '').toLowerCase() === username ? { ...u, salt } : u
-              );
+            let derivedKey = null;
+            if (found.verifier && found.salt) {
+              derivedKey = await E2EE.deriveKey(authPassword, found.salt);
+              const isValid = await E2EE.verifyKey(found.verifier, derivedKey);
+              if (!isValid) {
+                setAuthMessage('Incorrect username or password. Please try again.');
+                return;
+              }
+            } else {
+              // Legacy account migration: verify plaintext password once, then replace with encrypted verifier
+              if (found.password !== authPassword) {
+                setAuthMessage('Incorrect username or password. Please try again.');
+                return;
+              }
+              const salt = found.salt || E2EE.generateSalt();
+              derivedKey = await E2EE.deriveKey(authPassword, salt);
+              const verifier = await E2EE.createVerifier(derivedKey);
+              const updatedUsers = users.map((u) => {
+                if ((u.username || '').toLowerCase() !== username) return u;
+                const { password, ...rest } = u;
+                return { ...rest, salt, verifier };
+              });
               localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
             }
-            encryptionKeyRef.current = await E2EE.deriveKey(authPassword, salt);
+            encryptionKeyRef.current = derivedKey;
             localStorage.setItem(
               STORAGE_KEYS.CURRENT_USER,
               JSON.stringify({ name: found.name, username: found.username })
@@ -1227,6 +1253,14 @@
             return;
           }
           const derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
+          if (found.verifier) {
+            const isValid = await E2EE.verifyKey(found.verifier, derivedKey);
+            if (!isValid) {
+              setUnlockError('Incorrect password. Please try again.');
+              setUnlocking(false);
+              return;
+            }
+          }
           const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
           const raw = localStorage.getItem(storageKey);
           if (raw) {
@@ -1236,6 +1270,16 @@
           } else {
             encryptionKeyRef.current = derivedKey;
             setEntries(DEMO_ENTRIES);
+          }
+          // Migrate legacy account on unlock if plaintext password is still stored
+          if (!found.verifier || found.password !== undefined) {
+            const verifier = found.verifier || await E2EE.createVerifier(derivedKey);
+            const updatedUsers = users.map((u) => {
+              if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
+              const { password, ...rest } = u;
+              return { ...rest, verifier };
+            });
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
           }
           setUnlockPassword('');
           setShowUnlockPassword(false);
