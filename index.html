@@ -529,10 +529,14 @@
     const InteractiveMoodJar = ({ darkMode, entriesCount, onPickMood }) => {
       const containerRef = useRef(null);
       const bodiesRef = useRef([]);
+      const orbElsRef = useRef({});
       const dragRef = useRef({ id: null, offsetX: 0, offsetY: 0, lastX: 0, lastY: 0, vx: 0, vy: 0 });
       const rafRef = useRef(null);
-      const [, forceRender] = useState(0);
-      const [orbCount, setOrbCount] = useState(0);
+      const isRunningRef = useRef(false);
+      const stillFramesRef = useRef(0);
+      const lastTimeRef = useRef(0);
+      const spawnTimersRef = useRef([]);
+      const [orbs, setOrbs] = useState([]);
 
       const getBounds = () => {
         const el = containerRef.current;
@@ -540,66 +544,46 @@
         return { w: el.clientWidth, h: el.clientHeight };
       };
 
-      const spawnMoodOrb = useCallback((mood, customX = null) => {
-        const { w } = getBounds();
-        const r = 24;
-        const x = customX !== null ? Math.max(r + 6, Math.min(w - r - 6, customX)) : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
-        const body = {
-          id: `${mood.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          mood,
-          x,
-          y: 26,
-          vx: (Math.random() - 0.5) * 3.5,
-          vy: 1.5,
-          r,
-          rot: (Math.random() - 0.5) * 24,
-          vrot: (Math.random() - 0.5) * 2.2
-        };
-        // Cap at 14 orbs so the jar always looks cozy and uncluttered
-        bodiesRef.current = [...bodiesRef.current.slice(-13), body];
-        setOrbCount(bodiesRef.current.length);
+      const syncDom = useCallback(() => {
+        const bodies = bodiesRef.current;
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          const el = orbElsRef.current[b.id];
+          if (el) {
+            el.style.transform = `translate3d(${b.x - b.r}px, ${b.y - b.r}px, 0) rotate(${b.rot}deg)`;
+          }
+        }
       }, []);
 
-      const shakeJar = () => {
-        bodiesRef.current.forEach((b) => {
-          b.vx += (Math.random() - 0.5) * 14;
-          b.vy -= 7 + Math.random() * 6;
-          b.vrot += (Math.random() - 0.5) * 10;
-        });
-      };
+      const wakeLoop = useCallback(() => {
+        stillFramesRef.current = 0;
+        if (isRunningRef.current) return;
+        isRunningRef.current = true;
+        lastTimeRef.current = performance.now();
 
-      const resetJar = () => {
-        bodiesRef.current = [];
-        MOODS.slice(0, 5).forEach((m, i) => {
-          setTimeout(() => spawnMoodOrb(m, 55 + i * 44), i * 110);
-        });
-      };
-
-      // Seed the jar with a few gentle moods on mount
-      useEffect(() => {
-        bodiesRef.current = [];
-        const initial = MOODS.slice(0, 5);
-        const timers = initial.map((m, i) =>
-          setTimeout(() => spawnMoodOrb(m, 50 + i * 44), i * 120)
-        );
-        return () => timers.forEach(clearTimeout);
-      }, [spawnMoodOrb]);
-
-      // Lightweight 2D gravity + bounce + orb-to-orb collision loop
-      useEffect(() => {
-        let lastTime = performance.now();
         const step = (now) => {
-          const dt = Math.min((now - lastTime) / 16.67, 2);
-          lastTime = now;
+          const dt = Math.min((now - lastTimeRef.current) / 16.67, 2);
+          lastTimeRef.current = now;
           const { w, h } = getBounds();
           const bodies = bodiesRef.current;
+
+          if (!bodies.length) {
+            isRunningRef.current = false;
+            rafRef.current = null;
+            return;
+          }
+
           const gravity = 0.42;
           const damping = 0.72;
           const friction = 0.96;
+          let allStill = !dragRef.current.id;
 
           for (let i = 0; i < bodies.length; i++) {
             const b = bodies[i];
             if (dragRef.current.id === b.id) continue;
+
+            const prevX = b.x;
+            const prevY = b.y;
 
             b.vy += gravity * dt;
             b.x += b.vx * dt;
@@ -624,6 +608,16 @@
               b.vx *= friction;
               b.vrot *= 0.85;
             }
+
+            if (
+              Math.abs(b.x - prevX) > 0.05 ||
+              Math.abs(b.y - prevY) > 0.05 ||
+              Math.abs(b.vx) > 0.08 ||
+              Math.abs(b.vy) > 0.08 ||
+              Math.abs(b.vrot) > 0.08
+            ) {
+              allStill = false;
+            }
           }
 
           // Orb-to-orb soft collisions
@@ -637,6 +631,7 @@
               const minDist = a.r + b.r + 2;
               if (dist < minDist) {
                 const overlap = (minDist - dist) * 0.5;
+                if (overlap > 0.05) allStill = false;
                 const nx = dx / dist;
                 const ny = dy / dist;
                 if (dragRef.current.id !== a.id) {
@@ -665,12 +660,94 @@
             }
           }
 
-          forceRender((n) => (n + 1) % 100000);
+          syncDom();
+
+          if (allStill) {
+            stillFramesRef.current += 1;
+            if (stillFramesRef.current >= 25) {
+              isRunningRef.current = false;
+              rafRef.current = null;
+              return;
+            }
+          } else {
+            stillFramesRef.current = 0;
+          }
+
           rafRef.current = requestAnimationFrame(step);
         };
+
         rafRef.current = requestAnimationFrame(step);
-        return () => cancelAnimationFrame(rafRef.current);
-      }, []);
+      }, [syncDom]);
+
+      const spawnMoodOrb = useCallback((mood, customX = null) => {
+        const { w } = getBounds();
+        const r = 24;
+        const x = customX !== null ? Math.max(r + 6, Math.min(w - r - 6, customX)) : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
+        const body = {
+          id: `${mood.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          mood,
+          x,
+          y: 26,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: 1.5,
+          r,
+          rot: (Math.random() - 0.5) * 24,
+          vrot: (Math.random() - 0.5) * 2.2
+        };
+        // Cap at 14 orbs so the jar always looks cozy and uncluttered
+        bodiesRef.current = [...bodiesRef.current.slice(-13), body];
+        setOrbs(bodiesRef.current.map((b) => ({ id: b.id, mood: b.mood, r: b.r })));
+        wakeLoop();
+      }, [wakeLoop]);
+
+      const shakeJar = () => {
+        bodiesRef.current.forEach((b) => {
+          b.vx += (Math.random() - 0.5) * 14;
+          b.vy -= 7 + Math.random() * 6;
+          b.vrot += (Math.random() - 0.5) * 10;
+        });
+        wakeLoop();
+      };
+
+      const resetJar = () => {
+        spawnTimersRef.current.forEach(clearTimeout);
+        spawnTimersRef.current = [];
+        bodiesRef.current = [];
+        setOrbs([]);
+        spawnTimersRef.current = MOODS.slice(0, 5).map((m, i) =>
+          setTimeout(() => spawnMoodOrb(m, 55 + i * 44), i * 110)
+        );
+      };
+
+      // Seed the jar with a few gentle moods on mount
+      useEffect(() => {
+        bodiesRef.current = [];
+        setOrbs([]);
+        const initial = MOODS.slice(0, 5);
+        spawnTimersRef.current = initial.map((m, i) =>
+          setTimeout(() => spawnMoodOrb(m, 50 + i * 44), i * 120)
+        );
+        return () => {
+          spawnTimersRef.current.forEach(clearTimeout);
+          spawnTimersRef.current = [];
+        };
+      }, [spawnMoodOrb]);
+
+      // Position newly mounted orbs and wake on resize; clean up loop on unmount
+      useEffect(() => {
+        syncDom();
+      }, [orbs, syncDom]);
+
+      useEffect(() => {
+        const handleResize = () => wakeLoop();
+        window.addEventListener('resize', handleResize);
+        return () => {
+          window.removeEventListener('resize', handleResize);
+          if (rafRef.current) cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+          isRunningRef.current = false;
+        };
+      }, [wakeLoop]);
 
       const getPointerPos = (e) => {
         const rect = containerRef.current.getBoundingClientRect();
@@ -679,8 +756,10 @@
         return { x: clientX - rect.left, y: clientY - rect.top };
       };
 
-      const startDrag = (e, body) => {
+      const startDrag = (e, id) => {
         e.stopPropagation();
+        const body = bodiesRef.current.find((b) => b.id === id);
+        if (!body) return;
         const pos = getPointerPos(e);
         dragRef.current = {
           id: body.id,
@@ -691,6 +770,7 @@
           vx: 0,
           vy: 0
         };
+        wakeLoop();
       };
 
       const onMove = (e) => {
@@ -709,6 +789,10 @@
         body.y = Math.max(body.r + 6, Math.min(h - body.r - 6, pos.y - dragRef.current.offsetY));
         body.vx = 0;
         body.vy = 0;
+        const el = orbElsRef.current[body.id];
+        if (el) {
+          el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
+        }
       };
 
       const endDrag = () => {
@@ -720,6 +804,7 @@
           body.vrot = body.vx * 0.4;
         }
         dragRef.current.id = null;
+        wakeLoop();
       };
 
       return (
@@ -731,7 +816,7 @@
                 {new Date().toLocaleDateString('en-US', { month: 'long' })}
               </p>
               <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                {entriesCount > 0 ? `${entriesCount} entries` : `${orbCount} moods in the jar`}
+                {entriesCount > 0 ? `${entriesCount} entries` : `${orbs.length} moods in the jar`}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -785,21 +870,29 @@
               />
 
               {/* Physics Mood Orbs */}
-              {bodiesRef.current.map((b) => (
+              {orbs.map((b) => (
                 <button
                   key={b.id}
+                  ref={(el) => {
+                    if (el) {
+                      orbElsRef.current[b.id] = el;
+                      const body = bodiesRef.current.find((item) => item.id === b.id);
+                      if (body) {
+                        el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
+                      }
+                    } else {
+                      delete orbElsRef.current[b.id];
+                    }
+                  }}
                   type="button"
-                  onMouseDown={(e) => startDrag(e, b)}
-                  onTouchStart={(e) => startDrag(e, b)}
+                  onMouseDown={(e) => startDrag(e, b.id)}
+                  onTouchStart={(e) => startDrag(e, b.id)}
                   onDoubleClick={() => onPickMood(b.mood)}
                   title={`${b.mood.label} — drag to toss`}
-                  className="absolute flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 shadow-md cursor-grab active:cursor-grabbing active:scale-105 transition-transform"
+                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 shadow-md cursor-grab active:cursor-grabbing will-change-transform"
                   style={{
                     width: `${b.r * 2}px`,
                     height: `${b.r * 2}px`,
-                    left: `${b.x - b.r}px`,
-                    top: `${b.y - b.r}px`,
-                    transform: `rotate(${b.rot}deg)`,
                     backgroundColor: darkMode ? b.mood.darkColor : b.mood.color,
                     color: darkMode ? '#F2F2F2' : '#34312F'
                   }}
