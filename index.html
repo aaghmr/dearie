@@ -834,6 +834,11 @@
         } catch { return null; }
       });
       const encryptionKeyRef = useRef(null);
+      const [isLocked, setIsLocked] = useState(false);
+      const [unlockPassword, setUnlockPassword] = useState('');
+      const [showUnlockPassword, setShowUnlockPassword] = useState(false);
+      const [unlockError, setUnlockError] = useState('');
+      const [unlocking, setUnlocking] = useState(false);
 
       const [entries, setEntries] = useState([]);
       const [activeEntryId, setActiveEntryId] = useState(null);
@@ -989,7 +994,10 @@
         let cancelled = false;
         const loadUserEntries = async () => {
           if (!user) {
-            if (!cancelled) setEntries([]);
+            if (!cancelled) {
+              setEntries([]);
+              setIsLocked(false);
+            }
             return;
           }
           try {
@@ -997,7 +1005,10 @@
             const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
             const raw = localStorage.getItem(key);
             if (!raw) {
-              if (!cancelled) setEntries(DEMO_ENTRIES);
+              if (!cancelled) {
+                setIsLocked(false);
+                setEntries(DEMO_ENTRIES);
+              }
               if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
                 const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
                 localStorage.setItem(key, encrypted);
@@ -1009,13 +1020,23 @@
             const parsed = JSON.parse(raw);
             if (parsed && parsed.__e2ee) {
               if (!encryptionKeyRef.current) {
-                // Key is only kept in memory; prompt user to log in again to unlock
+                // Key is only kept in memory; lock diary until user re-enters password
+                if (!cancelled) {
+                  setEntries([]);
+                  setIsLocked(true);
+                }
                 return;
               }
               const decrypted = await E2EE.decryptJson(raw, encryptionKeyRef.current);
-              if (!cancelled) setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+              if (!cancelled) {
+                setIsLocked(false);
+                setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+              }
             } else {
-              if (!cancelled) setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+              if (!cancelled) {
+                setIsLocked(false);
+                setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+              }
               // Upgrade legacy plaintext entries to E2EE if key is unlocked
               if (encryptionKeyRef.current) {
                 const encrypted = await E2EE.encryptJson(parsed, encryptionKeyRef.current);
@@ -1031,10 +1052,21 @@
       }, [user]);
 
       const persistEntries = useCallback((updated) => {
-        setEntries(updated);
         if (!user) return;
         const userKey = user.username || user.email;
         const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+        // Safety guard: never overwrite encrypted entries while locked / without the key
+        try {
+          const existingRaw = localStorage.getItem(storageKey);
+          if (existingRaw) {
+            const existingParsed = JSON.parse(existingRaw);
+            if (existingParsed && existingParsed.__e2ee && !encryptionKeyRef.current) {
+              setIsLocked(true);
+              return;
+            }
+          }
+        } catch {}
+        setEntries(updated);
         (async () => {
           try {
             if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
@@ -1168,11 +1200,52 @@
 
       const handleLogout = () => {
         encryptionKeyRef.current = null;
+        setIsLocked(false);
+        setUnlockPassword('');
+        setUnlockError('');
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
         setUser(null);
         setActiveEntryId(null);
         showToast('You have been logged out.');
         navigate('home');
+      };
+
+      const handleUnlockSubmit = async (e) => {
+        e.preventDefault();
+        if (!user) return;
+        setUnlockError('');
+        setUnlocking(true);
+        try {
+          const userKey = (user.username || user.email || '').toLowerCase();
+          const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+          const found = users.find(
+            (u) => (u.username || u.email || '').toLowerCase() === userKey
+          );
+          if (!found || !found.salt) {
+            setUnlockError('Account encryption data not found. Please log out and sign in again.');
+            setUnlocking(false);
+            return;
+          }
+          const derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
+          const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
+          const raw = localStorage.getItem(storageKey);
+          if (raw) {
+            const decrypted = await E2EE.decryptJson(raw, derivedKey);
+            encryptionKeyRef.current = derivedKey;
+            setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+          } else {
+            encryptionKeyRef.current = derivedKey;
+            setEntries(DEMO_ENTRIES);
+          }
+          setUnlockPassword('');
+          setShowUnlockPassword(false);
+          setIsLocked(false);
+          showToast('Diary unlocked.');
+        } catch {
+          setUnlockError('Incorrect password. Please try again.');
+        } finally {
+          setUnlocking(false);
+        }
       };
 
       const handleChangeUsername = () => {
@@ -1283,6 +1356,11 @@
       };
 
       const openNewEntry = (promptTitle = '', customDate = null) => {
+        if (user && isLocked) {
+          showToast('Please unlock your diary first.');
+          navigate('dashboard');
+          return;
+        }
         const nowIso = customDate ? customDate.toISOString() : new Date().toISOString();
         const newEntry = {
           id: generateId(),
@@ -2031,6 +2109,71 @@
               )}
               {authMode === 'signup' && <p>Already have a diary? <button type="button" onClick={() => { setAuthMode('login'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Log in</button></p>}
               {authMode === 'forgot' && <button type="button" onClick={() => { setAuthMode('login'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Back to log in</button>}
+            </div>
+          </div>
+        </div>
+      );
+
+      // Unlock screen (when page is refreshed and in-memory E2EE key needs to be re-derived)
+      const renderUnlock = () => (
+        <div className="max-w-md mx-auto px-5 py-16 sm:py-24">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm space-y-6">
+            <div className="text-center space-y-2">
+              <div className="w-12 h-12 mx-auto rounded-full bg-[var(--surface-alt)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] mb-3">
+                <Icon name="Lock" size={20} />
+              </div>
+              <h1 className="font-serif text-2xl text-[var(--text)]">Unlock your diary</h1>
+              <p className="text-sm text-[var(--text-muted)]">
+                Welcome back, <span className="text-[var(--text)] font-medium">@{user?.username || user?.name}</span>. Enter your password to decrypt your pages.
+              </p>
+            </div>
+            <form onSubmit={handleUnlockSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showUnlockPassword ? 'text' : 'password'}
+                    required
+                    autoFocus
+                    value={unlockPassword}
+                    onChange={(e) => {
+                      setUnlockPassword(e.target.value);
+                      if (unlockError) setUnlockError('');
+                    }}
+                    placeholder="••••••••"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUnlockPassword(!showUnlockPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                    aria-label="Toggle password visibility"
+                  >
+                    <Icon name={showUnlockPassword ? 'EyeOff' : 'Eye'} size={15} />
+                  </button>
+                </div>
+              </div>
+              {unlockError && (
+                <p className="text-xs text-[#9E5B55] dark:text-[#DDBBB7] bg-[#E8CFCA]/30 px-3 py-2 rounded-lg">
+                  {unlockError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={unlocking}
+                className="w-full py-3 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
+              >
+                {unlocking ? 'Unlocking...' : 'Unlock diary'}
+              </button>
+            </form>
+            <div className="text-center text-xs text-[var(--text-muted)] pt-2">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="hover:text-[var(--text)] underline underline-offset-2"
+              >
+                Not you? Log out
+              </button>
             </div>
           </div>
         </div>
@@ -2979,12 +3122,12 @@
           case 'about': return renderAbout();
           case 'features': return renderFeatures();
           case 'auth': return renderAuth();
-          case 'dashboard': return user ? renderDashboard() : renderAuth();
-          case 'journal': return user ? renderJournal() : renderAuth();
-          case 'editor': return user ? renderEditor() : renderAuth();
+          case 'dashboard': return user ? (isLocked ? renderUnlock() : renderDashboard()) : renderAuth();
+          case 'journal': return user ? (isLocked ? renderUnlock() : renderJournal()) : renderAuth();
+          case 'editor': return user ? (isLocked ? renderUnlock() : renderEditor()) : renderAuth();
           case 'prompts': return renderPrompts();
           case 'manual': return renderManual();
-          case 'settings': return user ? renderSettings() : renderAuth();
+          case 'settings': return user ? (isLocked ? renderUnlock() : renderSettings()) : renderAuth();
           case 'privacy': return renderLegal('privacy');
           case 'terms': return renderLegal('terms');
           case 'home':
