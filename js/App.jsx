@@ -73,7 +73,7 @@
       DearieLogo,
       ConfirmModal,
       Toast,
-      GlowingPenCursor,
+      FooterWordmark,
       renderHome,
       renderAbout,
       renderFeatures,
@@ -1596,40 +1596,43 @@
     );
 
     const renderFooter = () => (
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)]/50 mt-auto">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
-          <div className="space-y-3">
-            <DearieLogo size="md" onClick={() => navigate('home')} />
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
-          </div>
-          <div className="space-y-2.5">
-            <h4 className="font-serif text-[var(--text)]">Explore</h4>
-            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
-              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
-              <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
-              <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
+      <div className="mt-auto">
+        {FooterWordmark && <FooterWordmark darkMode={darkMode} />}
+        <footer className="relative z-10 border-t border-[var(--border)] bg-[var(--surface)]/50">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+            <div className="space-y-3">
+              <DearieLogo size="md" onClick={() => navigate('home')} />
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
+            </div>
+            <div className="space-y-2.5">
+              <h4 className="font-serif text-[var(--text)]">Explore</h4>
+              <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+                <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
+                <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
+                <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <h4 className="font-serif text-[var(--text)]">Resources</h4>
+              <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+                <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
+                <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
+                <button type="button" onClick={() => navigate('changelog')} className="hover:text-[var(--text)]">Changelog</button>
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <h4 className="font-serif text-[var(--text)]">Legal</h4>
+              <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+                <button type="button" onClick={() => navigate('privacy')} className="hover:text-[var(--text)]">Privacy Policy</button>
+                <button type="button" onClick={() => navigate('terms')} className="hover:text-[var(--text)]">Terms of Service</button>
+              </div>
             </div>
           </div>
-          <div className="space-y-2.5">
-            <h4 className="font-serif text-[var(--text)]">Resources</h4>
-            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
-              <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
-              <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
-              <button type="button" onClick={() => navigate('changelog')} className="hover:text-[var(--text)]">Changelog</button>
-            </div>
+          <div className="border-t border-[var(--border)]/60 py-5 px-5 sm:px-8 text-center text-xs text-[var(--text-muted)]">
+            Made with love, for all your little moments. ♡ · © {new Date().getFullYear()} dearie
           </div>
-          <div className="space-y-2.5">
-            <h4 className="font-serif text-[var(--text)]">Legal</h4>
-            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
-              <button type="button" onClick={() => navigate('privacy')} className="hover:text-[var(--text)]">Privacy Policy</button>
-              <button type="button" onClick={() => navigate('terms')} className="hover:text-[var(--text)]">Terms of Service</button>
-            </div>
-          </div>
-        </div>
-        <div className="border-t border-[var(--border)]/60 py-5 px-5 sm:px-8 text-center text-xs text-[var(--text-muted)]">
-          Made with love, for all your little moments. ♡ · © {new Date().getFullYear()} dearie
-        </div>
-      </footer>
+        </footer>
+      </div>
     );
 
     const renderProtected = (view) => {
@@ -1684,7 +1687,6 @@
         {page !== 'editor' && renderFooter()}
         <ConfirmModal {...confirmState} />
         <Toast toast={toast} />
-        {GlowingPenCursor && <GlowingPenCursor darkMode={darkMode} />}
       </div>
     );
   }
