@@ -72,10 +72,10 @@
               </span>
               <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">One line on a quiet page, or a whole story.</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                A soft, distraction-free editor with bold, italics, headings, lists, quotes, photos, and automatic saving as you write.
+                A soft, distraction-free editor with bold, italics, headings, lists, quotes, photos, voice typing, and automatic saving as you write.
               </p>
               <div className="flex flex-wrap gap-2 pt-2 text-[11px] text-[var(--text-muted)]">
-                {['Photos', 'Rich Text', 'Quotes', 'Tags', 'Autosave'].map((chip) => (
+                {['Voice-to-Text', 'Photos', 'Rich Text', 'Quotes', 'Tags', 'Autosave'].map((chip) => (
                   <span key={chip} className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)]">
                     {chip}
                   </span>
@@ -354,6 +354,7 @@
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {[
             { icon: 'Feather', title: 'Rich-text Diary Editor', desc: 'Bold, italic, headings, lists, and quotes inside a calm blank page with automatic saving.' },
+            { icon: 'Mic', title: 'Voice-to-Text Journaling', desc: 'Speak naturally into your microphone and watch your thoughts transcribe straight onto the page.' },
             { icon: 'Smile', title: 'Mood Tracking', desc: 'Tag every entry with one of nine gentle moods and see your emotional history at a glance.' },
             { icon: 'Calendar', title: 'Interactive Calendar', desc: 'Monthly overview highlighting every day you wrote, ready to open with a single tap.' },
             { icon: 'Sparkles', title: 'Daily Writing Prompts', desc: 'Never stare at a blank page with our curated prompt collection and randomizer.' },
@@ -409,12 +410,13 @@
       },
       {
         num: '02',
-        title: 'Writing & editing entries',
+        title: 'Writing, speaking & editing entries',
         items: [
           'Tap "Write about today" or "+ New entry" to open a clean, distraction-free blank page.',
           'Use the toolbar above the editor for Bold, Italic, Headings, Bullet Lists, Numbered Lists, and Quotes.',
+          'Tap "Speak" in the toolbar to allow microphone access and dictate your journal hands-free with live speech-to-text.',
           'Click "Add photo" on the right side of the toolbar to attach images directly inside your page.',
-          'Everything saves automatically as you type — watch the indicator in the top right switch between "Saving..." and "All changes saved."'
+          'Everything saves automatically as you type or speak — watch the indicator in the top right switch between "Saving..." and "All changes saved."'
         ]
       },
       {
@@ -481,7 +483,7 @@
           <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">User Manual</p>
           <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">How to use dearie</h1>
           <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
-            A simple guide to every corner of your diary — from your first page to backups and offline use.
+            A simple guide to every corner of your diary — from your first page to voice typing, backups, and offline use.
           </p>
         </div>
 
@@ -497,6 +499,119 @@
               </div>
               <ul className="space-y-2 pl-7 text-sm text-[var(--text-muted)] leading-relaxed list-disc">
                 {section.items.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <div className="text-center pt-4">
+          <button
+            type="button"
+            onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+            className="px-7 py-3 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition"
+          >
+            Start writing
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderChangelog = (ctx) => {
+    const { Icon } = window.Dearie;
+    const { user, openNewEntry, setAuthMode, navigate } = ctx;
+
+    const releases = [
+      {
+        version: 'v1.4',
+        badge: 'Latest',
+        icon: 'Mic',
+        title: 'Voice-to-Text Journaling & Changelog',
+        summary: 'Speak your thoughts naturally instead of typing, plus a dedicated place to follow dearie updates.',
+        changes: [
+          'Added a Speak button in the journal editor with clean microphone permission requests and live speech-to-text transcription.',
+          'Added a live listening bar with multi-language support (English, Nepali, Hindi, Spanish, French, Japanese, and more) and automatic capitalization & autosave.',
+          'Fixed mobile password auto-capitalization and legacy username/email login matching.',
+          'Replaced the duplicate "Our story" footer link with this Changelog page.'
+        ]
+      },
+      {
+        version: 'v1.3',
+        badge: 'Architecture',
+        icon: 'Layers',
+        title: 'Modular Multi-File Architecture & Offline Polish',
+        summary: 'Reorganized the entire app from a single file into clean, easy-to-maintain modules.',
+        changes: [
+          'Split styles, encryption, utilities, UI components, and pages into dedicated files for faster edits and cleaner deploys.',
+          'Synchronized light and dark mode transitions across the glass Mood Jar, reflection sheen, and shadows.',
+          'Updated the PWA Service Worker (sw.js) so all split modules stay cached for smooth offline journaling.'
+        ]
+      },
+      {
+        version: 'v1.2',
+        badge: 'Security',
+        icon: 'Lock',
+        title: 'Stronger End-to-End Encryption & Safety',
+        summary: 'Hardened privacy and protected your journal from accidental overwrites or unsafe pasted HTML.',
+        changes: [
+          'Added a dedicated "Unlock your diary" screen after page refreshes so encrypted entries can never be accidentally overwritten while locked.',
+          'Removed plaintext password storage from localStorage, replacing it with an AES-256-GCM encrypted verifier and automatic legacy account migration.',
+          'Added lightweight HTML sanitization on paste, load, and save inside the rich-text editor.'
+        ]
+      },
+      {
+        version: 'v1.1',
+        badge: 'Quality & Speed',
+        icon: 'Sparkles',
+        title: 'Performance, Reliability & UX Fixes',
+        summary: 'Smoothed out physics performance, timezone accuracy, and everyday journaling flows.',
+        changes: [
+          'Optimized the Interactive Mood Jar with GPU-accelerated transforms and an auto-sleep physics loop to save battery.',
+          'Aligned writing streaks and the monthly calendar to your local timezone.',
+          'Synced the Settings username field, persisted display name edits across logins, and fixed autosave timer race conditions.',
+          'Queued selected writing prompts when signed out so they open automatically after logging in, updated Dashboard memories live, and added "Start writing" to the mobile menu.',
+          'Removed unused legacy code to keep dearie fast and lightweight.'
+        ]
+      }
+    ];
+
+    return (
+      <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16 sm:py-20 space-y-12">
+        <div className="text-center space-y-3">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Updates</p>
+          <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">Changelog</h1>
+          <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
+            A quiet record of every feature, fix, and thoughtful improvement added to dearie.
+          </p>
+        </div>
+
+        <div className="space-y-5">
+          {releases.map((rel) => (
+            <section
+              key={rel.version}
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]/70">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)]">
+                    <Icon name={rel.icon} size={15} />
+                  </span>
+                  <span className="font-serif text-lg text-[var(--text)]">{rel.version}</span>
+                </div>
+                <span className="px-3 py-1 rounded-full text-[11px] uppercase tracking-wider bg-[var(--surface-alt)] text-[#806E63] dark:text-[#DDBBB7]">
+                  {rel.badge}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">{rel.title}</h2>
+                <p className="text-xs sm:text-sm text-[var(--text-muted)]">{rel.summary}</p>
+              </div>
+
+              <ul className="space-y-2 pl-5 text-sm text-[var(--text-muted)] leading-relaxed list-disc">
+                {rel.changes.map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
@@ -552,6 +667,7 @@
     renderFeatures,
     renderPrompts,
     renderManual,
+    renderChangelog,
     renderLegal
   });
 })();
