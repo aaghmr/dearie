@@ -1,6 +1,63 @@
 (() => {
   const { useState, useEffect, useRef, useMemo, useCallback } = React;
 
+  const PAGE_TO_PATH = {
+    home: '/',
+    about: '/about',
+    features: '/features',
+    prompts: '/prompts',
+    manual: '/manual',
+    changelog: '/changelogs',
+    auth: '/login',
+    dashboard: '/dashboard',
+    journal: '/journal',
+    editor: '/editor',
+    settings: '/settings',
+    privacy: '/privacy',
+    terms: '/terms'
+  };
+
+  const PATH_TO_PAGE = {
+    '/': 'home',
+    '/index.html': 'home',
+    '/about': 'about',
+    '/features': 'features',
+    '/prompts': 'prompts',
+    '/manual': 'manual',
+    '/changelog': 'changelog',
+    '/changelogs': 'changelog',
+    '/login': 'auth',
+    '/signup': 'auth',
+    '/auth': 'auth',
+    '/dashboard': 'dashboard',
+    '/journal': 'journal',
+    '/editor': 'editor',
+    '/settings': 'settings',
+    '/privacy': 'privacy',
+    '/terms': 'terms'
+  };
+
+  const PAGE_TITLES = {
+    home: 'dearie — A little space for your everything',
+    about: 'About — dearie',
+    features: 'Features — dearie',
+    prompts: 'Writing Prompts — dearie',
+    manual: 'User Manual — dearie',
+    changelog: 'Changelog — dearie',
+    auth: 'Sign In — dearie',
+    dashboard: 'Dashboard — dearie',
+    journal: 'Your Journal — dearie',
+    editor: 'Write — dearie',
+    settings: 'Settings — dearie',
+    privacy: 'Privacy Policy — dearie',
+    terms: 'Terms of Service — dearie'
+  };
+
+  const getPageFromPath = (pathname) => {
+    const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+    return PATH_TO_PAGE[clean] || 'home';
+  };
+
   function App() {
     const {
       STORAGE_KEYS,
@@ -30,12 +87,12 @@
       renderSettings
     } = window.Dearie;
 
-    // Theme & navigation state
+    // Theme & navigation state (initialized from current URL)
     const [darkMode, setDarkMode] = useState(() => {
       try { return localStorage.getItem(STORAGE_KEYS.THEME) !== 'light'; } catch { return true; }
     });
 
-    const [page, setPage] = useState('home');
+    const [page, setPage] = useState(() => getPageFromPath(window.location.pathname));
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     // Auth & E2EE lock state
@@ -101,7 +158,10 @@
     const [confirmState, setConfirmState] = useState({ isOpen: false });
 
     // Auth & Settings form state
-    const [authMode, setAuthMode] = useState('login');
+    const [authMode, setAuthMode] = useState(() => {
+      const clean = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+      return clean === '/signup' ? 'signup' : 'login';
+    });
     const [authName, setAuthName] = useState('');
     const [authUsername, setAuthUsername] = useState('');
     const [authPassword, setAuthPassword] = useState('');
@@ -144,6 +204,40 @@
         stopVoiceRecording();
       };
     }, [stopVoiceRecording]);
+
+    // Keep browser tab title synced with the active page
+    useEffect(() => {
+      document.title = PAGE_TITLES[page] || 'dearie';
+    }, [page]);
+
+    // Support browser Back & Forward buttons
+    useEffect(() => {
+      const handlePopState = () => {
+        const nextPage = getPageFromPath(window.location.pathname);
+        if (nextPage !== 'editor') {
+          stopVoiceRecording();
+          setVoiceError('');
+        }
+        const clean = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+        if (clean === '/signup') setAuthMode('signup');
+        else if (clean === '/login') setAuthMode('login');
+        setPage(nextPage);
+        setMobileMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      window.addEventListener('popstate', handlePopState);
+      return () => window.removeEventListener('popstate', handlePopState);
+    }, [stopVoiceRecording]);
+
+    // If someone refreshes directly on /editor without an active entry, return to /journal safely
+    useEffect(() => {
+      if (page === 'editor' && user && !isLocked && entriesReady && !activeEntryId) {
+        setPage('journal');
+        try {
+          window.history.replaceState({ page: 'journal' }, '', PAGE_TO_PATH.journal);
+        } catch {}
+      }
+    }, [page, user, isLocked, entriesReady, activeEntryId]);
 
     // Live username availability check
     const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
@@ -363,6 +457,12 @@
       }
       setPage(target);
       setMobileMenuOpen(false);
+      const nextPath = PAGE_TO_PATH[target] || '/';
+      try {
+        if (window.location.pathname !== nextPath) {
+          window.history.pushState({ page: target }, '', nextPath);
+        }
+      } catch {}
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -1345,5 +1445,3 @@
   const root = ReactDOM.createRoot(document.getElementById('root'));
   root.render(<App />);
 })();
-
-
