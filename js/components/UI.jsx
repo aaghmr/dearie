@@ -102,5 +102,184 @@
     );
   };
 
-  Object.assign(window.Dearie, { Icon, DearieLogo, ConfirmModal, Toast });
+  // Resend-inspired monumental footer wordmark with cursor-following white edge glow
+  const FooterWordmark = ({ darkMode }) => {
+    const svgRef = useRef(null);
+    const spotRef = useRef(null);
+    const glowGroupRef = useRef(null);
+    const animRef = useRef({
+      tx: 600,
+      ty: 130,
+      cx: 600,
+      cy: 130,
+      hovering: false,
+      rafId: null
+    });
+
+    useEffect(() => {
+      return () => {
+        if (animRef.current.rafId) {
+          cancelAnimationFrame(animRef.current.rafId);
+        }
+      };
+    }, []);
+
+    const tick = () => {
+      const a = animRef.current;
+      a.cx += (a.tx - a.cx) * 0.22;
+      a.cy += (a.ty - a.cy) * 0.22;
+
+      if (spotRef.current) {
+        spotRef.current.setAttribute('cx', a.cx.toFixed(1));
+        spotRef.current.setAttribute('cy', a.cy.toFixed(1));
+      }
+
+      if (Math.abs(a.tx - a.cx) > 0.4 || Math.abs(a.ty - a.cy) > 0.4) {
+        a.rafId = requestAnimationFrame(tick);
+      } else {
+        a.rafId = null;
+      }
+    };
+
+    const handleMouseMove = (e) => {
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const x = ((e.clientX - rect.left) / rect.width) * 1200;
+      const y = ((e.clientY - rect.top) / rect.height) * 245;
+      const a = animRef.current;
+      a.tx = x;
+      a.ty = y;
+
+      if (!a.hovering) {
+        a.hovering = true;
+        a.cx = x;
+        a.cy = y;
+        if (spotRef.current) {
+          spotRef.current.setAttribute('cx', x.toFixed(1));
+          spotRef.current.setAttribute('cy', y.toFixed(1));
+        }
+        if (glowGroupRef.current) {
+          glowGroupRef.current.style.opacity = '1';
+        }
+      }
+
+      if (!a.rafId) {
+        a.rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const handleMouseLeave = () => {
+      animRef.current.hovering = false;
+      if (glowGroupRef.current) {
+        glowGroupRef.current.style.opacity = '0';
+      }
+    };
+
+    const textProps = {
+      x: '600',
+      y: '234',
+      textAnchor: 'middle',
+      style: {
+        fontFamily: "'Playfair Display', Georgia, serif",
+        fontSize: '295px',
+        fontWeight: 500,
+        letterSpacing: '-0.03em'
+      }
+    };
+
+    return (
+      <div
+        className="relative w-full overflow-hidden select-none pt-10 sm:pt-16 no-print"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        aria-hidden="true"
+      >
+        <div className="max-w-6xl mx-auto px-3 sm:px-8">
+          <svg
+            ref={svgRef}
+            viewBox="0 0 1200 245"
+            className="w-full h-auto block overflow-visible"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              {/* Soft outer white bloom filter */}
+              <filter id="dearie-wordmark-bloom" x="-15%" y="-15%" width="130%" height="130%">
+                <feGaussianBlur stdDeviation="7" result="blur" />
+              </filter>
+
+              {/* Circular spotlight gradient in SVG coordinates (never stretched) */}
+              <radialGradient
+                ref={spotRef}
+                id="dearie-wordmark-spot"
+                gradientUnits="userSpaceOnUse"
+                cx="600"
+                cy="130"
+                r="235"
+              >
+                <stop offset="0%" stopColor="white" stopOpacity="1" />
+                <stop offset="45%" stopColor="white" stopOpacity="0.65" />
+                <stop offset="78%" stopColor="white" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="white" stopOpacity="0" />
+              </radialGradient>
+
+              <mask id="dearie-wordmark-mask">
+                <rect x="-100" y="-100" width="1400" height="445" fill="url(#dearie-wordmark-spot)" />
+              </mask>
+            </defs>
+
+            {/* 1. Subtle resting silhouette */}
+            <text
+              {...textProps}
+              fill={darkMode ? 'rgba(255, 255, 255, 0.032)' : 'rgba(52, 49, 47, 0.045)'}
+              stroke={darkMode ? 'rgba(255, 255, 255, 0.045)' : 'rgba(52, 49, 47, 0.075)'}
+              strokeWidth="1.2"
+            >
+              dearie
+            </text>
+
+            {/* 2. Cursor-following white glow (bloom + crisp rim stroke + soft inner sheen) */}
+            <g
+              ref={glowGroupRef}
+              mask="url(#dearie-wordmark-mask)"
+              style={{ opacity: 0, transition: 'opacity 0.35s ease' }}
+            >
+              {/* Soft outer white aura along the letter edges */}
+              <text
+                {...textProps}
+                fill="none"
+                stroke={darkMode ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.95)'}
+                strokeWidth="4.2"
+                filter="url(#dearie-wordmark-bloom)"
+              >
+                dearie
+              </text>
+
+              {/* Crisp luminous white rim-light + gentle inner surface glow */}
+              <text
+                {...textProps}
+                fill={darkMode ? 'rgba(255, 255, 255, 0.075)' : 'rgba(255, 255, 255, 0.82)'}
+                stroke={darkMode ? '#FFFFFF' : 'rgba(52, 49, 47, 0.38)'}
+                strokeWidth={darkMode ? '1.8' : '1.4'}
+              >
+                dearie
+              </text>
+            </g>
+          </svg>
+        </div>
+
+        {/* Gentle bottom horizon fade right into the footer border line */}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-8 sm:h-12"
+          style={{
+            background: 'linear-gradient(to top, var(--bg) 0%, transparent 100%)'
+          }}
+        />
+      </div>
+    );
+  };
+
+  Object.assign(window.Dearie, { Icon, DearieLogo, ConfirmModal, Toast, FooterWordmark });
 })();
