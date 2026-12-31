@@ -6,6 +6,7 @@
   --text: #34312F;
   --text-muted: #806E63;
   --accent: #E8CFCA;
+  --grid-line: rgba(128, 110, 99, 0.09);
 }
 .dark-theme {
   --bg: #0A0A0A;
@@ -15,6 +16,7 @@
   --text: #F2F2F2;
   --text-muted: #A3A3A3;
   --accent: #6E4C47;
+  --grid-line: rgba(255, 255, 255, 0.055);
 }
 body {
   margin: 0;
@@ -40,6 +42,46 @@ body {
 }
 .font-serif {
   font-family: 'Playfair Display', Georgia, serif;
+}
+/* Subtle smoothly scrolling homepage gridline background */
+.home-grid-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.95) 7%,
+    rgba(0, 0, 0, 0.9) 85%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.95) 7%,
+    rgba(0, 0, 0, 0.9) 85%,
+    transparent 100%
+  );
+}
+.home-grid-layer {
+  position: absolute;
+  inset: -48px;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: homeGridDrift 22s linear infinite;
+  will-change: transform;
+}
+@keyframes homeGridDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(48px, 48px, 0);
+  }
 }
 .dearie-editor:empty:before {
   content: attr(data-placeholder);
@@ -107,7 +149,8 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
+  .home-grid-layer { animation: none; }
 }
 @media print {
-  header, footer, button, .no-print { display: none !important; }
+  header, footer, button, .no-print, .home-grid-bg { display: none !important; }
 }
