@@ -20,6 +20,7 @@
       renderFeatures,
       renderPrompts,
       renderManual,
+      renderChangelog,
       renderLegal,
       renderUnlock,
       renderAuth,
@@ -908,7 +909,6 @@
 
       setVoiceError('');
 
-      // Explicitly request microphone permission first so the browser prompt appears cleanly
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1269,7 +1269,7 @@
             <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
               <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
               <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
-              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">Our story</button>
+              <button type="button" onClick={() => navigate('changelog')} className="hover:text-[var(--text)]">Changelog</button>
             </div>
           </div>
           <div className="space-y-2.5">
@@ -1302,6 +1302,7 @@
         case 'editor': return renderProtected(renderEditor);
         case 'prompts': return renderPrompts(ctx);
         case 'manual': return renderManual(ctx);
+        case 'changelog': return renderChangelog(ctx);
         case 'settings': return renderProtected(renderSettings);
         case 'privacy': return renderLegal('privacy');
         case 'terms': return renderLegal('terms');
@@ -1344,3 +1345,5 @@
   const root = ReactDOM.createRoot(document.getElementById('root'));
   root.render(<App />);
 })();
+
+
