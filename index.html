@@ -881,8 +881,13 @@
       const [authPassword, setAuthPassword] = useState('');
       const [showPassword, setShowPassword] = useState(false);
       const [authMessage, setAuthMessage] = useState('');
-      const [settingsUsername, setSettingsUsername] = useState('');
+      const [settingsUsername, setSettingsUsername] = useState(() => user?.username || user?.email || '');
       const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
+
+      useEffect(() => {
+        setSettingsUsername(user?.username || user?.email || '');
+        setSettingsUsernameMsg('');
+      }, [user?.username, user?.email]);
 
       const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
         const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
