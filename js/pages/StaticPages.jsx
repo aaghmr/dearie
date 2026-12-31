@@ -45,7 +45,7 @@
               </div>
 
               <p className="text-xs text-[var(--text-muted)] pt-1">
-                Free forever · End-to-end encrypted · Works offline on phone &amp; desktop
+                Free forever · End-to-end encrypted · Syncs across phone &amp; desktop
               </p>
             </div>
 
@@ -90,11 +90,11 @@
                 </span>
                 <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">End-to-end encrypted.</h3>
                 <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                  No feeds, no followers, no one peeking. Locked with your password using AES-256 encryption right in your browser.
+                  No feeds, no followers, no one peeking. Locked with your password using AES-256 encryption before anything ever leaves your device.
                 </p>
               </div>
               <p className="text-xs font-serif italic text-[var(--text-muted)] pt-3">
-                Stored locally. Export anytime.
+                Synced privately. Export anytime.
               </p>
             </div>
 
@@ -143,15 +143,19 @@
               },
               {
                 q: 'Is my journal really private?',
-                a: 'Yes. Your entries stay locally in your browser and are protected with AES-256-GCM end-to-end encryption using your password. No one else can read them.'
+                a: 'Yes. Your entries are encrypted right inside your browser with AES-256-GCM using your password before they are saved locally or synced to the cloud. Not even the developers or our database host can read your diary.'
+              },
+              {
+                q: 'Can I access my diary on both my phone and computer?',
+                a: 'Yes! Simply sign in with your username and password on any device. Your encrypted journal syncs automatically while staying private.'
               },
               {
                 q: 'What happens if I forget my password?',
-                a: 'Because dearie uses true end-to-end encryption with zero server storage, forgotten passwords cannot be recovered. We recommend keeping your password somewhere safe and downloading JSON backups.'
+                a: 'Because dearie uses true client-side end-to-end encryption and never stores your password, forgotten passwords cannot be reset or recovered. We recommend keeping your password somewhere safe and downloading JSON backups occasionally.'
               },
               {
                 q: 'Can I use dearie offline?',
-                a: 'Yes! Click "Download dearie" to install it on your phone or laptop—it opens full-screen and works even without internet.'
+                a: 'Yes! Click "Download dearie" to install it on your phone or laptop—it opens full-screen, caches an encrypted copy locally, and works even without internet.'
               }
             ].map((item, idx) => (
               <details
@@ -355,6 +359,7 @@
           {[
             { icon: 'Feather', title: 'Rich-text Diary Editor', desc: 'Bold, italic, headings, lists, and quotes inside a calm blank page with automatic saving.' },
             { icon: 'Mic', title: 'Voice-to-Text Journaling', desc: 'Speak naturally into your microphone and watch your thoughts transcribe straight onto the page.' },
+            { icon: 'Lock', title: 'Encrypted Cloud Sync', desc: 'Access your diary on both phone and computer—encrypted with AES-256-GCM before it ever leaves your device.' },
             { icon: 'Smile', title: 'Mood Tracking', desc: 'Tag every entry with one of nine gentle moods and see your emotional history at a glance.' },
             { icon: 'Calendar', title: 'Interactive Calendar', desc: 'Monthly overview highlighting every day you wrote, ready to open with a single tap.' },
             { icon: 'Sparkles', title: 'Daily Writing Prompts', desc: 'Never stare at a blank page with our curated prompt collection and randomizer.' },
@@ -401,10 +406,10 @@
     const sections = [
       {
         num: '01',
-        title: 'Getting started',
+        title: 'Getting started & cross-device sync',
         items: [
-          'Click "Start your journal" on the homepage or "Start writing" in the top bar to create your diary.',
-          'Your account and entries are stored locally in your browser — no external servers or complicated setup required.',
+          'Click "Start your journal" on the homepage or "Start writing" in the top bar to create your diary with a unique username and password.',
+          'Your journal is end-to-end encrypted in your browser and synced securely so you can log in from your phone, laptop, or tablet.',
           'Once signed in, you land on your Dashboard with your daily prompt, streak, recent pages, and a quick calendar.'
         ]
       },
@@ -461,7 +466,7 @@
         title: 'Backup, export & deleting',
         items: [
           'Go to Settings → Export & Backup to download all your entries as a JSON file or use "Print / Save PDF".',
-          'Because entries live in your browser storage, we recommend saving a JSON backup every once in a while.',
+          'Remember to store your password safely—because dearie uses true end-to-end encryption, forgotten passwords cannot be recovered.',
           'To delete a page, open it and tap the trash icon in the top right — dearie will always ask for confirmation first.'
         ]
       },
@@ -483,7 +488,7 @@
           <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">User Manual</p>
           <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">How to use dearie</h1>
           <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
-            A simple guide to every corner of your diary — from your first page to voice typing, backups, and offline use.
+            A simple guide to every corner of your diary — from your first page to cloud sync, voice typing, backups, and offline use.
           </p>
         </div>
 
@@ -525,8 +530,20 @@
 
     const releases = [
       {
-        version: 'v1.4',
+        version: 'v1.5',
         badge: 'Latest',
+        icon: 'Cloud',
+        title: 'Encrypted Cloud Sync & Clean Shareable URLs',
+        summary: 'Access your private diary seamlessly across your phone and computer, plus shareable page links.',
+        changes: [
+          'Added end-to-end encrypted cross-device cloud sync via Supabase—log in with the same username and password on any device while keeping entries AES-256-GCM encrypted before leaving your browser.',
+          'Added clean, shareable URLs (like /changelogs, /prompts, /about, and /manual) with working browser Back/Forward navigation and dynamic tab titles.',
+          'Updated the Privacy Policy, Terms of Service, FAQ, and User Manual to reflect cloud sync, voice-to-text, and offline caching.'
+        ]
+      },
+      {
+        version: 'v1.4',
+        badge: 'Feature',
         icon: 'Mic',
         title: 'Voice-to-Text Journaling & Changelog',
         summary: 'Speak your thoughts naturally instead of typing, plus a dedicated place to follow dearie updates.',
@@ -636,26 +653,109 @@
     <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16 space-y-6">
       <p className="text-xs uppercase tracking-widest text-[#806E63] dark:text-[#DDBBB7]">Legal</p>
       <h1 className="font-serif text-4xl text-[var(--text)]">{type === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}</h1>
-      <p className="text-xs text-[var(--text-muted)]">Last updated: December 2026</p>
+      <p className="text-xs text-[var(--text-muted)]">Last updated: December 31, 2026</p>
+
       {type === 'privacy' ? (
-        <div className="space-y-4 text-sm text-[var(--text-muted)] leading-relaxed">
-          <p>At dearie, your journal entries are personal. In this browser-based edition, your account details, theme preferences, and diary entries are stored locally in your browser's <code className="text-xs">localStorage</code> and are not transmitted to external servers.</p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">End-to-End Encryption</h3>
-          <p>Your journal entries are protected with client-side <strong>AES-256-GCM end-to-end encryption</strong> using a key derived from your password via PBKDF2. Your encryption key exists only in your browser's active memory while you are signed in and is never stored on any server. Because of this, no one — not even the developers — can read or decrypt your diary without your password.</p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">Data Storage &amp; Deletion</h3>
-          <p>You remain in full control of your data. You can delete individual entries anytime, export your entire journal as JSON or PDF, or delete your account to permanently remove all local data.</p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">Cookies &amp; Preferences</h3>
-          <p>We store only essential local preferences, such as your selected light or dark theme and active session.</p>
+        <div className="space-y-5 text-sm text-[var(--text-muted)] leading-relaxed">
+          <p>
+            At <strong className="text-[var(--text)]">dearie</strong>, your journal is deeply personal. We designed dearie from the ground up with privacy, transparency, and client-side end-to-end encryption so your thoughts remain yours alone.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">1. Information We Store</h3>
+          <p>When you create a dearie account, we store only the minimum information required to sync and protect your diary across devices:</p>
+          <ul className="list-disc pl-6 space-y-1.5">
+            <li><strong className="text-[var(--text)]">Account identifiers:</strong> Your chosen username and display name (no email address or phone number is required).</li>
+            <li><strong className="text-[var(--text)]">Cryptographic metadata:</strong> A random salt, an encrypted password verifier, and a domain-separated authentication hash used strictly to authorize cloud saves and account changes.</li>
+            <li><strong className="text-[var(--text)]">Encrypted journal data:</strong> Your journal entries—including titles, text, moods, tags, favorites, and any photos you attach—stored strictly as encrypted ciphertext.</li>
+          </ul>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">2. End-to-End Encryption (Zero-Knowledge Design)</h3>
+          <p>
+            Your journal entries are encrypted right inside your browser using <strong className="text-[var(--text)]">AES-256-GCM</strong> with a key derived from your password via <strong className="text-[var(--text)]">PBKDF2 (100,000 iterations, SHA-256)</strong> before anything is saved or synced. Your plaintext password and encryption key exist only in your browser's active memory while unlocked and are never sent to or stored on any server. Because of this, <strong className="text-[var(--text)]">no one—not even the developers or our database host—can read or decrypt your diary without your password.</strong>
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">3. Cloud Sync &amp; Local Offline Storage</h3>
+          <p>
+            To let you access your journal seamlessly on both your phone and computer, your encrypted account and encrypted entries are synced via <strong className="text-[var(--text)]">Supabase</strong>. We also keep an encrypted local copy and essential preferences (such as your light/dark theme, speech language, and active session) in your browser's <code className="text-xs">localStorage</code> and PWA cache so dearie loads quickly and works offline.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">4. Voice-to-Text &amp; Microphone Access</h3>
+          <p>
+            dearie only requests microphone permission when you explicitly tap the <strong className="text-[var(--text)]">Speak</strong> button inside the editor. Speech-to-text transcription is powered by your browser's built-in Web Speech API (such as Chrome, Safari, or Edge). <strong className="text-[var(--text)]">dearie never records, saves, or uploads raw audio files.</strong> Please note that your browser provider (e.g., Google or Apple) may process voice audio according to their own privacy policy to convert speech into text. You can revoke microphone access anytime in your browser settings.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">5. Third-Party Infrastructure &amp; No Tracking</h3>
+          <p>
+            dearie does <strong className="text-[var(--text)]">not</strong> sell your data, show ads, or use third-party behavioral ad trackers. To deliver the web app reliably, dearie uses <strong className="text-[var(--text)]">Vercel</strong> for website hosting, <strong className="text-[var(--text)]">Supabase</strong> for encrypted database sync, and standard public CDNs (Google Fonts, Tailwind, React, Lucide) to load interface assets.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">6. Your Control, Exports &amp; Permanent Deletion</h3>
+          <p>
+            You are always in full control of your journal. At any time, you can export your entire diary as JSON or print/save it as a PDF from <strong className="text-[var(--text)]">Settings</strong>, delete individual pages, or click <strong className="text-[var(--text)]">Delete account</strong> to permanently erase your account and encrypted entries from both your device and our cloud database.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">7. Open Source Transparency</h3>
+          <p>
+            dearie is open source. You are welcome to inspect how your data and encryption are handled anytime on our{' '}
+            <a
+              href="https://github.com/aayxxm/dearie"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
+            >
+              GitHub repository
+            </a>
+            .
+          </p>
         </div>
       ) : (
-        <div className="space-y-4 text-sm text-[var(--text-muted)] leading-relaxed">
-          <p>Welcome to dearie. By using this personal journaling platform, you agree to use it respectfully and solely for lawful personal expression.</p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">Your Content</h3>
-          <p>Everything you write in dearie belongs to you. Because entries in this version are saved locally on your device, we recommend regularly exporting a JSON backup of your journal.</p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">End-to-End Encryption &amp; Password Responsibility</h3>
-          <p>dearie encrypts your journal entries using your password. You are solely responsible for remembering or safely storing your password. <strong>If you forget your password, your encrypted journal will be permanently inaccessible and cannot be recovered, even by the developers.</strong></p>
-          <h3 className="font-serif text-lg text-[var(--text)] pt-2">Account Security</h3>
-          <p>Please keep your device and login credentials secure. Do not store sensitive financial passwords or regulated secrets in plain diary entries.</p>
+        <div className="space-y-5 text-sm text-[var(--text-muted)] leading-relaxed">
+          <p>
+            Welcome to <strong className="text-[var(--text)]">dearie</strong>. By accessing or using dearie, you agree to these Terms of Service. Please read them carefully—we've kept them plain, honest, and easy to understand.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">1. Personal &amp; Lawful Use</h3>
+          <p>
+            dearie is a personal digital journaling space intended for private reflection and lawful personal expression. You agree not to misuse the service, attempt to disrupt or overload our infrastructure, or use automated tools to abuse account creation or storage.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">2. Ownership of Your Content</h3>
+          <p>
+            Everything you write, dictate, or attach in dearie belongs <strong className="text-[var(--text)]">100% to you</strong>. We claim no ownership or rights over your journal entries or photos. Because your entries are end-to-end encrypted in your browser, we cannot view, moderate, or access your private content.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">3. End-to-End Encryption &amp; Password Responsibility</h3>
+          <p>
+            Your password is the sole key used to decrypt your journal. You are solely responsible for remembering or safely storing your password.{' '}
+            <strong className="text-[var(--text)]">
+              If you forget your password, your encrypted journal will be permanently inaccessible and cannot be reset or recovered—even by the developers.
+            </strong>
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">4. Accounts &amp; Usernames</h3>
+          <p>
+            Usernames are unique across dearie and claimed on a first-come basis. You may update your display name or switch to another available username anytime from <strong className="text-[var(--text)]">Settings</strong>. Please keep your login credentials and devices secure, and avoid storing sensitive financial credentials or regulated secrets inside diary entries.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">5. Voice-to-Text &amp; Device Features</h3>
+          <p>
+            Optional features such as Voice-to-Text journaling and offline PWA installation depend on your device, microphone hardware, and browser support. We cannot guarantee speech recognition accuracy or availability on every browser or operating system.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">6. Free Service, Availability &amp; Backups</h3>
+          <p>
+            dearie is provided free of charge and open source on an <strong className="text-[var(--text)]">"as is" and "as available"</strong> basis, without warranties of any kind. While we work hard to keep cloud sync and offline storage reliable, we cannot guarantee uninterrupted uptime or zero risk of data loss. <strong className="text-[var(--text)]">We strongly recommend exporting a personal JSON backup from Settings every so often</strong> to keep an extra copy of irreplaceable memories.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">7. Account Deletion</h3>
+          <p>
+            You may stop using dearie or permanently delete your account at any time from <strong className="text-[var(--text)]">Settings</strong>. Account deletion is immediate and irreversible.
+          </p>
+
+          <h3 className="font-serif text-lg text-[var(--text)] pt-2">8. Changes to These Terms</h3>
+          <p>
+            As dearie grows and new features are added, we may update these Terms or our Privacy Policy. We will update the "Last updated" date at the top of this page and note meaningful changes in our Changelog. Continuing to use dearie after an update means you accept the revised terms.
+          </p>
         </div>
       )}
     </div>
