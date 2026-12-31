@@ -104,7 +104,7 @@
               </span>
               <h3 className="font-serif text-2xl text-[var(--text)]">Your whole year, at a glance.</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                Explore your month on an interactive calendar or zoom out to Year in Pixels—a colorful mood mosaic of every day you wrote.
+                Explore your month on an interactive calendar or zoom out to Year in Pixels—a glowing pastel mood mosaic of every day you wrote.
               </p>
             </div>
 
@@ -114,7 +114,7 @@
               </span>
               <h3 className="font-serif text-2xl text-[var(--text)]">Never stare at a blank page.</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                Gentle daily writing prompts, a random memory card, and 9 soft moods make building a journaling habit feel calm and effortless.
+                Gentle daily writing prompts, a random memory card, and 9 luminous pastel moods make building a journaling habit feel calm and effortless.
               </p>
               <div className="pt-1">
                 <button
@@ -359,9 +359,9 @@
           {[
             { icon: 'Feather', title: 'Rich-text Diary Editor', desc: 'Bold, italic, headings, lists, and quotes inside a calm blank page with automatic saving.' },
             { icon: 'Mic', title: 'Voice-to-Text Journaling', desc: 'Speak naturally into your microphone and watch your thoughts transcribe straight onto the page.' },
-            { icon: 'Palette', title: 'Year in Pixels', desc: 'A sleek 12-month mood mosaic turning every day you write into a colorful visual tapestry.' },
+            { icon: 'Palette', title: 'Year in Pixels', desc: 'A sleek 12-month glowy pastel mood mosaic turning every day you write into a colorful visual tapestry.' },
             { icon: 'Lock', title: 'Encrypted Cloud Sync', desc: 'Access your diary on both phone and computer—encrypted with AES-256-GCM before it ever leaves your device.' },
-            { icon: 'Smile', title: 'Mood Tracking', desc: 'Tag every entry with one of nine gentle moods and see your emotional history at a glance.' },
+            { icon: 'Smile', title: 'Mood Tracking', desc: 'Tag every entry with one of nine bright, glowy pastel moods and see your emotional history at a glance.' },
             { icon: 'Calendar', title: 'Interactive Calendar', desc: 'Monthly overview highlighting every day you wrote, ready to open with a single tap.' },
             { icon: 'Sparkles', title: 'Daily Writing Prompts', desc: 'Never stare at a blank page with our curated prompt collection and randomizer.' },
             { icon: 'Image', title: 'Memory Photos', desc: 'Attach photographs right inside your journal entries to preserve visual moments.' },
@@ -429,7 +429,7 @@
         num: '03',
         title: 'Moods, tags & favorites',
         items: [
-          'Pick one of 9 moods at the bottom of the editor (Happy, Peaceful, Grateful, Loved, Excited, Tired, Sad, Anxious, or Neutral).',
+          'Pick one of 9 luminous pastel moods at the bottom of the editor (Happy, Peaceful, Grateful, Loved, Excited, Tired, Sad, Anxious, or Neutral).',
           'Type a word in the tag field and press Enter to organize entries by topic (for example: #morning, #travel, #gratitude).',
           'Tap the star icon on any entry or inside the editor to bookmark meaningful pages as Favorites.'
         ]
@@ -441,7 +441,7 @@
           'Open "Journal" to search across titles, entry text, moods, and #tags.',
           'Filter by Mood or Favorites, and sort by Newest, Oldest, or Recently edited.',
           'Switch between Grid, List, Calendar, and Year in Pixels views using the toggle icons in the toolbar.',
-          'In Year in Pixels, every day of the year appears as a soft mood-colored square — click any colored pixel to open that day\'s entry, or tap a mood in the legend to highlight matching days.'
+          'In Year in Pixels, every day of the year appears as a glowing pastel square — click any colored pixel to open that day\'s entry, or tap a mood in the legend to highlight matching days.'
         ]
       },
       {
@@ -531,8 +531,20 @@
 
     const releases = [
       {
-        version: 'v1.6',
+        version: 'v1.7',
         badge: 'Latest',
+        icon: 'Sparkles',
+        title: 'Glowy Pastel Mood Palette',
+        summary: 'Refreshed all 9 mood colors to be brighter, softer, and softly luminous in both light and dark modes.',
+        changes: [
+          'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
+          'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
+          'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.'
+        ]
+      },
+      {
+        version: 'v1.6',
+        badge: 'Feature',
         icon: 'Palette',
         title: 'Year in Pixels (Visual Mood Mosaic)',
         summary: 'See your entire year of emotions at a glance in a cozy 12-month color mosaic.',
