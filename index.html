@@ -1712,6 +1712,21 @@
               ) : (
                 <button type="button" onClick={() => { setAuthMode('login'); navigate('auth'); }} className="block w-full text-left py-1.5">Log in</button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (user) {
+                    openNewEntry();
+                  } else {
+                    setAuthMode('signup');
+                    navigate('auth');
+                  }
+                }}
+                className="sm:hidden block w-full text-center mt-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition"
+              >
+                Start writing
+              </button>
             </div>
           )}
         </header>
