@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dearie-pwa-v6';
+const CACHE_NAME = 'dearie-pwa-v7';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   '/js/constants.js',
   '/js/utils.js',
   '/js/e2ee.js',
+  '/js/cloud.js',
   '/js/components/UI.jsx',
   '/js/components/JournalCalendar.jsx',
   '/js/components/InteractiveMoodJar.jsx',
@@ -41,9 +42,12 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: network first, fallback to cache for offline support
+// Fetch: network first for same-origin app files, bypass external API calls (like Supabase)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -64,5 +68,3 @@ self.addEventListener('fetch', (event) => {
       )
   );
 });
-
-
