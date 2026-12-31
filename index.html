@@ -1126,7 +1126,14 @@
 
       const activeEntry = useMemo(() => entries.find((e) => e.id === activeEntryId) || null, [entries, activeEntryId]);
       const writingStreak = useMemo(() => calculateStreak(entries), [entries]);
-      const randomMemory = useMemo(() => (entries.length ? entries[Math.floor(Math.random() * entries.length)] : null), [entries.length]);
+      const randomMemoryId = useMemo(
+        () => (entries.length ? entries[Math.floor(Math.random() * entries.length)].id : null),
+        [entries.length]
+      );
+      const randomMemory = useMemo(
+        () => (randomMemoryId ? entries.find((e) => e.id === randomMemoryId) || entries[0] || null : null),
+        [entries, randomMemoryId]
+      );
 
       const moodCounts = useMemo(() => {
         const counts = {};
