@@ -12,11 +12,18 @@
           <div className="home-grid-layer" />
         </div>
 
+        {/* Soft ambient pastel aurora behind the hero */}
+        <div className="hero-aurora" aria-hidden="true">
+          <div className="aurora-orb aurora-orb-1" />
+          <div className="aurora-orb aurora-orb-2" />
+          <div className="aurora-orb aurora-orb-3" />
+        </div>
+
         <div className="relative z-10 space-y-20 sm:space-y-28">
           <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[#806E63] dark:text-[#DDBBB7]">
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm text-xs text-[#806E63] dark:text-[#DDBBB7]">
                   <Icon name="Sparkles" size={13} />
                   A little space for your everything.
                 </span>
@@ -42,7 +49,7 @@
                     <button
                       type="button"
                       onClick={handleInstallClick}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
                     >
                       <Icon name="Download" size={15} />
                       Download dearie
@@ -541,13 +548,13 @@
         version: 'v1.7',
         badge: 'Latest',
         icon: 'Sparkles',
-        title: 'Glowy Pastel Mood Palette & Subtle Grid Backdrop',
-        summary: 'Refreshed all 9 mood colors to be brighter and softly luminous, plus a gentle drifting gridline backdrop on the homepage.',
+        title: 'Glowy Pastel Mood Palette & Hero Atmosphere',
+        summary: 'Refreshed all 9 mood colors to be brighter and softly luminous, paired with a drifting gridline and ambient pastel aurora on the homepage.',
         changes: [
           'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
           'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
           'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.',
-          'Added a smoothly drifting, stationery-inspired subtle gridline background to the homepage.'
+          'Added a smoothly drifting subtle gridline background and a soft, slow-breathing ambient pastel aurora behind the homepage hero.'
         ]
       },
       {
