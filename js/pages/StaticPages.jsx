@@ -296,7 +296,7 @@
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                 dearie is fully{' '}
                 <a
-                  href="https://github.com/aayxxm/dearie"
+                  href="https://github.com/aaghmr/dearie"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
@@ -334,7 +334,7 @@
         <div className="text-center pt-6 border-t border-[var(--border)] text-xs sm:text-sm text-[var(--text-muted)]">
           <span className="font-serif text-[var(--text)]">dearie</span> — A little space for your everything. Made with love by{' '}
           <a
-            href="https://github.com/aayxxm"
+            href="https://github.com/aaghmr"
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--text)] font-medium underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
@@ -698,7 +698,7 @@
           <p>
             dearie is open source. You are welcome to inspect how your data and encryption are handled anytime on our{' '}
             <a
-              href="https://github.com/aayxxm/dearie"
+              href="https://github.com/aaghmr/dearie"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
