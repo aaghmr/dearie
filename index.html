@@ -859,6 +859,8 @@
       const [unlocking, setUnlocking] = useState(false);
 
       const [entries, setEntries] = useState([]);
+      const [entriesReady, setEntriesReady] = useState(false);
+      const [pendingPrompt, setPendingPrompt] = useState(null);
       const [activeEntryId, setActiveEntryId] = useState(null);
 
       const [editorTitle, setEditorTitle] = useState('');
@@ -1020,9 +1022,11 @@
             if (!cancelled) {
               setEntries([]);
               setIsLocked(false);
+              setEntriesReady(false);
             }
             return;
           }
+          if (!cancelled) setEntriesReady(false);
           try {
             const userKey = user.username || user.email;
             const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
@@ -1031,6 +1035,7 @@
               if (!cancelled) {
                 setIsLocked(false);
                 setEntries(DEMO_ENTRIES);
+                setEntriesReady(true);
               }
               if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
                 const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
@@ -1047,6 +1052,7 @@
                 if (!cancelled) {
                   setEntries([]);
                   setIsLocked(true);
+                  setEntriesReady(false);
                 }
                 return;
               }
@@ -1054,11 +1060,13 @@
               if (!cancelled) {
                 setIsLocked(false);
                 setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+                setEntriesReady(true);
               }
             } else {
               if (!cancelled) {
                 setIsLocked(false);
                 setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+                setEntriesReady(true);
               }
               // Upgrade legacy plaintext entries to E2EE if key is unlocked
               if (encryptionKeyRef.current) {
@@ -1067,7 +1075,10 @@
               }
             }
           } catch {
-            if (!cancelled) setEntries(DEMO_ENTRIES);
+            if (!cancelled) {
+              setEntries(DEMO_ENTRIES);
+              setEntriesReady(true);
+            }
           }
         };
         loadUserEntries();
@@ -1239,6 +1250,8 @@
       const handleLogout = () => {
         encryptionKeyRef.current = null;
         setIsLocked(false);
+        setEntriesReady(false);
+        setPendingPrompt(null);
         setUnlockPassword('');
         setUnlockError('');
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
@@ -1296,6 +1309,7 @@
           setUnlockPassword('');
           setShowUnlockPassword(false);
           setIsLocked(false);
+          setEntriesReady(true);
           showToast('Diary unlocked.');
         } catch {
           setUnlockError('Incorrect password. Please try again.');
@@ -1429,7 +1443,15 @@
       };
 
       const openNewEntry = (promptTitle = '', customDate = null) => {
+        if (!user) {
+          if (promptTitle) setPendingPrompt(promptTitle);
+          setAuthMode('login');
+          showToast(promptTitle ? 'Sign in to start writing this prompt.' : 'Sign in to start writing.');
+          navigate('auth');
+          return;
+        }
         if (user && isLocked) {
+          if (promptTitle) setPendingPrompt(promptTitle);
           showToast('Please unlock your diary first.');
           navigate('dashboard');
           return;
@@ -1449,6 +1471,15 @@
         persistEntries([newEntry, ...entries]);
         openEntry(newEntry);
       };
+
+      // Open any queued prompt once the user is signed in, unlocked, and entries are loaded
+      useEffect(() => {
+        if (user && !isLocked && entriesReady && pendingPrompt) {
+          const promptToOpen = pendingPrompt;
+          setPendingPrompt(null);
+          openNewEntry(promptToOpen);
+        }
+      }, [user, isLocked, entriesReady, pendingPrompt]);
 
       const saveCurrentEntry = useCallback((overrides = {}) => {
         if (!activeEntryId) return;
