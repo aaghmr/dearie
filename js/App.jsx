@@ -1,0 +1,1099 @@
+(() => {
+  const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+  function App() {
+    const {
+      STORAGE_KEYS,
+      WRITING_PROMPTS,
+      DEMO_ENTRIES,
+      E2EE,
+      generateId,
+      sanitizeHtml,
+      stripHtml,
+      calculateStreak,
+      Icon,
+      DearieLogo,
+      ConfirmModal,
+      Toast,
+      renderHome,
+      renderAbout,
+      renderFeatures,
+      renderPrompts,
+      renderManual,
+      renderLegal,
+      renderUnlock,
+      renderAuth,
+      renderDashboard,
+      renderJournal,
+      renderEditor,
+      renderSettings
+    } = window.Dearie;
+
+    const [darkMode, setDarkMode] = useState(() => {
+      try { return localStorage.getItem(STORAGE_KEYS.THEME) !== 'light'; } catch { return true; }
+    });
+
+    const [page, setPage] = useState('home');
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+    const [user, setUser] = useState(() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    });
+    const encryptionKeyRef = useRef(null);
+    const [isLocked, setIsLocked] = useState(false);
+    const [entriesReady, setEntriesReady] = useState(false);
+    const [unlockPassword, setUnlockPassword] = useState('');
+    const [showUnlockPassword, setShowUnlockPassword] = useState(false);
+    const [unlockError, setUnlockError] = useState('');
+    const [pendingPrompt, setPendingPrompt] = useState('');
+
+    const [entries, setEntries] = useState([]);
+    const [activeEntryId, setActiveEntryId] = useState(null);
+
+    const [editorTitle, setEditorTitle] = useState('');
+    const [editorMood, setEditorMood] = useState('peaceful');
+    const [editorTags, setEditorTags] = useState([]);
+    const [tagInput, setTagInput] = useState('');
+    const [editorImages, setEditorImages] = useState([]);
+    const [editorFavorite, setEditorFavorite] = useState(false);
+    const [editorContent, setEditorContent] = useState('');
+    const [saveStatus, setSaveStatus] = useState('All changes saved.');
+    const editorRef = useRef(null);
+    const saveTimerRef = useRef(null);
+
+    const [searchQuery, setSearchQuery] = useState('');
+    const [filterMood, setFilterMood] = useState('all');
+    const [filterFavorites, setFilterFavorites] = useState(false);
+    const [sortBy, setSortBy] = useState('newest');
+    const [viewMode, setViewMode] = useState('grid');
+
+    const [promptIndex, setPromptIndex] = useState(() => Math.floor(Math.random() * WRITING_PROMPTS.length));
+    const [toast, setToast] = useState(null);
+    const [confirmState, setConfirmState] = useState({ isOpen: false });
+
+    const [authMode, setAuthMode] = useState('login');
+    const [authName, setAuthName] = useState('');
+    const [authUsername, setAuthUsername] = useState('');
+    const [authPassword, setAuthPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [authMessage, setAuthMessage] = useState('');
+    const [settingsUsername, setSettingsUsername] = useState(() => user?.username || user?.email || '');
+    const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
+
+    useEffect(() => {
+      setSettingsUsername(user?.username || user?.email || '');
+      setSettingsUsernameMsg('');
+    }, [user?.username, user?.email]);
+
+    useEffect(() => {
+      return () => {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+      };
+    }, []);
+
+    const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
+      const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
+      if (!cleaned) return null;
+      if (/\s/.test(cleaned)) {
+        return { status: 'invalid', text: 'Usernames cannot contain spaces.' };
+      }
+      const exclude = (excludeUsername || '').trim().toLowerCase();
+      if (exclude && cleaned === exclude) {
+        return { status: 'current', text: 'Current username' };
+      }
+      try {
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const taken = users.some(
+          (u) =>
+            (u.username || u.email || '').toLowerCase() === cleaned &&
+            (u.username || u.email || '').toLowerCase() !== exclude
+        );
+        if (taken) {
+          return { status: 'taken', text: 'Username is already taken' };
+        }
+        return { status: 'available', text: 'Username is available' };
+      } catch {
+        return null;
+      }
+    }, []);
+
+    const authUsernameStatus = useMemo(
+      () => (authMode === 'signup' ? checkUsernameAvailability(authUsername) : null),
+      [authMode, authUsername, checkUsernameAvailability]
+    );
+
+    const settingsUsernameStatus = useMemo(
+      () => checkUsernameAvailability(settingsUsername, user?.username || user?.email || ''),
+      [settingsUsername, user, checkUsernameAvailability]
+    );
+
+    const [installPromptEvent, setInstallPromptEvent] = useState(null);
+    const [isInstalled, setIsInstalled] = useState(() => {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      } catch { return false; }
+    });
+
+    const showToast = (msg) => {
+      setToast(msg);
+      setTimeout(() => setToast(null), 2800);
+    };
+
+    useEffect(() => {
+      const handleBeforeInstallPrompt = (e) => {
+        e.preventDefault();
+        setInstallPromptEvent(e);
+      };
+      const handleAppInstalled = () => {
+        setIsInstalled(true);
+        setInstallPromptEvent(null);
+        showToast('dearie has been installed!');
+      };
+      window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.addEventListener('appinstalled', handleAppInstalled);
+      return () => {
+        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        window.removeEventListener('appinstalled', handleAppInstalled);
+      };
+    }, []);
+
+    const handleInstallClick = async () => {
+      if (installPromptEvent) {
+        installPromptEvent.prompt();
+        const { outcome } = await installPromptEvent.userChoice;
+        if (outcome === 'accepted') {
+          setIsInstalled(true);
+          setInstallPromptEvent(null);
+        }
+      } else {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          showToast('Tap Share → "Add to Home Screen" to install dearie.');
+        } else {
+          showToast('Open your browser menu (⋮) and tap "Install app" to install dearie.');
+        }
+      }
+    };
+
+    useEffect(() => {
+      try { localStorage.setItem(STORAGE_KEYS.THEME, darkMode ? 'dark' : 'light'); } catch {}
+    }, [darkMode]);
+
+    const toggleTheme = useCallback(() => {
+      const root = document.documentElement;
+      root.classList.add('theme-transitioning');
+      setDarkMode((prev) => !prev);
+      setTimeout(() => {
+        root.classList.remove('theme-transitioning');
+      }, 320);
+    }, []);
+
+    useEffect(() => {
+      if (page !== 'home') return;
+      const els = document.querySelectorAll('.reveal');
+      if (!els.length) return;
+      if (!('IntersectionObserver' in window)) {
+        els.forEach((el) => el.classList.add('is-visible'));
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+      );
+      els.forEach((el) => observer.observe(el));
+      return () => observer.disconnect();
+    }, [page]);
+
+    useEffect(() => {
+      let cancelled = false;
+      const loadUserEntries = async () => {
+        if (!user) {
+          if (!cancelled) {
+            setEntries([]);
+            setIsLocked(false);
+            setEntriesReady(false);
+          }
+          return;
+        }
+        if (!cancelled) setEntriesReady(false);
+        try {
+          const userKey = user.username || user.email;
+          const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+          const raw = localStorage.getItem(key);
+          if (!raw) {
+            if (!cancelled) {
+              setEntries(DEMO_ENTRIES);
+              setIsLocked(false);
+              setEntriesReady(true);
+            }
+            if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
+              const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
+              localStorage.setItem(key, encrypted);
+            } else {
+              localStorage.setItem(key, JSON.stringify(DEMO_ENTRIES));
+            }
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.__e2ee) {
+            if (!encryptionKeyRef.current) {
+              if (!cancelled) {
+                setEntries([]);
+                setIsLocked(true);
+                setEntriesReady(false);
+              }
+              return;
+            }
+            const decrypted = await E2EE.decryptJson(raw, encryptionKeyRef.current);
+            if (!cancelled) {
+              setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+              setIsLocked(false);
+              setEntriesReady(true);
+            }
+          } else {
+            if (!cancelled) {
+              setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+              setIsLocked(false);
+              setEntriesReady(true);
+            }
+            if (encryptionKeyRef.current) {
+              const encrypted = await E2EE.encryptJson(parsed, encryptionKeyRef.current);
+              localStorage.setItem(key, encrypted);
+            }
+          }
+        } catch {
+          if (!cancelled) {
+            setEntries(DEMO_ENTRIES);
+            setIsLocked(false);
+            setEntriesReady(true);
+          }
+        }
+      };
+      loadUserEntries();
+      return () => { cancelled = true; };
+    }, [user]);
+
+    const persistEntries = useCallback((updated) => {
+      if (!user || isLocked) return;
+      setEntries(updated);
+      const userKey = user.username || user.email;
+      const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+      (async () => {
+        try {
+          if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
+            const encrypted = await E2EE.encryptJson(updated, encryptionKeyRef.current);
+            localStorage.setItem(storageKey, encrypted);
+          } else {
+            localStorage.setItem(storageKey, JSON.stringify(updated));
+          }
+        } catch {}
+      })();
+    }, [user, isLocked]);
+
+    const navigate = (target) => {
+      setPage(target);
+      setMobileMenuOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const activeEntry = useMemo(() => entries.find((e) => e.id === activeEntryId) || null, [entries, activeEntryId]);
+    const writingStreak = useMemo(() => calculateStreak(entries), [entries]);
+    const randomMemoryId = useMemo(
+      () => (entries.length ? entries[Math.floor(Math.random() * entries.length)].id : null),
+      [entries.length]
+    );
+    const randomMemory = useMemo(
+      () => entries.find((e) => e.id === randomMemoryId) || entries[0] || null,
+      [entries, randomMemoryId]
+    );
+
+    const moodCounts = useMemo(() => {
+      const counts = {};
+      entries.forEach((e) => { if (e.mood) counts[e.mood] = (counts[e.mood] || 0) + 1; });
+      return counts;
+    }, [entries]);
+
+    const filteredEntries = useMemo(() => {
+      const q = searchQuery.trim().toLowerCase();
+      return entries
+        .filter((e) => {
+          if (filterFavorites && !e.favorite) return false;
+          if (filterMood !== 'all' && e.mood !== filterMood) return false;
+          if (!q) return true;
+          return (
+            (e.title || '').toLowerCase().includes(q) ||
+            stripHtml(e.content).toLowerCase().includes(q) ||
+            (e.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+            (e.mood || '').toLowerCase().includes(q)
+          );
+        })
+        .sort((a, b) => {
+          if (sortBy === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt);
+          if (sortBy === 'updated') return new Date(b.updatedAt) - new Date(a.updatedAt);
+          return new Date(b.createdAt) - new Date(a.createdAt);
+        });
+    }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
+
+    const handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      setAuthMessage('');
+      const username = authUsername.trim().toLowerCase().replace(/^@+/, '');
+      if (!username) {
+        setAuthMessage('Please enter a username.');
+        return;
+      }
+      if (/\s/.test(username)) {
+        setAuthMessage('Usernames cannot contain spaces.');
+        return;
+      }
+      if (authMode === 'forgot') {
+        setAuthMessage('Because dearie uses end-to-end encryption, forgotten passwords cannot be reset or recovered—even by the developers.');
+        return;
+      }
+
+      try {
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        if (authMode === 'signup') {
+          const taken = users.some((u) => (u.username || '').toLowerCase() === username);
+          if (taken) {
+            setAuthMessage('That username is already taken. Please choose a different one.');
+            return;
+          }
+          const salt = E2EE.generateSalt();
+          const derivedKey = await E2EE.deriveKey(authPassword, salt);
+          const verifier = await E2EE.createVerifier(derivedKey);
+          encryptionKeyRef.current = derivedKey;
+          const newUser = {
+            name: authName.trim() || username,
+            username,
+            salt,
+            verifier
+          };
+          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([...users, newUser]));
+          localStorage.setItem(
+            STORAGE_KEYS.CURRENT_USER,
+            JSON.stringify({ name: newUser.name, username: newUser.username })
+          );
+          setUser({ name: newUser.name, username: newUser.username });
+          setIsLocked(false);
+          showToast(`Welcome to dearie, ${newUser.name}!`);
+          navigate('dashboard');
+        } else {
+          const found = users.find((u) => (u.username || '').toLowerCase() === username);
+          if (!found) {
+            setAuthMessage('Incorrect username or password. Please try again.');
+            return;
+          }
+
+          let derivedKey = null;
+          if (found.verifier && found.salt) {
+            derivedKey = await E2EE.deriveKey(authPassword, found.salt);
+            const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+            if (!ok) {
+              setAuthMessage('Incorrect username or password. Please try again.');
+              return;
+            }
+          } else {
+            if (found.password !== authPassword) {
+              setAuthMessage('Incorrect username or password. Please try again.');
+              return;
+            }
+            const salt = found.salt || E2EE.generateSalt();
+            derivedKey = await E2EE.deriveKey(authPassword, salt);
+            const verifier = await E2EE.createVerifier(derivedKey);
+            const updatedUsers = users.map((u) => {
+              if ((u.username || '').toLowerCase() !== username) return u;
+              const { password: _removed, ...rest } = u;
+              return { ...rest, salt, verifier };
+            });
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+          }
+
+          encryptionKeyRef.current = derivedKey;
+          localStorage.setItem(
+            STORAGE_KEYS.CURRENT_USER,
+            JSON.stringify({ name: found.name, username: found.username })
+          );
+          setUser({ name: found.name, username: found.username });
+          setIsLocked(false);
+          navigate('dashboard');
+        }
+      } catch {
+        setAuthMessage('Unable to access local storage or encryption. Please check your browser settings.');
+      }
+    };
+
+    const handleUnlockSubmit = async (e) => {
+      e.preventDefault();
+      setUnlockError('');
+      if (!user) return;
+      try {
+        const userKey = (user.username || user.email || '').toLowerCase();
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const found = users.find((u) => (u.username || u.email || '').toLowerCase() === userKey);
+        if (!found) {
+          setUnlockError('Account record not found. Please log out and sign in again.');
+          return;
+        }
+
+        let derivedKey = null;
+        if (found.verifier && found.salt) {
+          derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
+          const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+          if (!ok) {
+            setUnlockError('Incorrect password. Please try again.');
+            return;
+          }
+        } else {
+          if (found.password !== unlockPassword) {
+            setUnlockError('Incorrect password. Please try again.');
+            return;
+          }
+          const salt = found.salt || E2EE.generateSalt();
+          derivedKey = await E2EE.deriveKey(unlockPassword, salt);
+          const verifier = await E2EE.createVerifier(derivedKey);
+          const updatedUsers = users.map((u) => {
+            if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
+            const { password: _removed, ...rest } = u;
+            return { ...rest, salt, verifier };
+          });
+          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+        }
+
+        const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
+        const raw = localStorage.getItem(storageKey);
+        const decrypted = raw ? await E2EE.decryptJson(raw, derivedKey) : DEMO_ENTRIES;
+        encryptionKeyRef.current = derivedKey;
+        setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+        setIsLocked(false);
+        setEntriesReady(true);
+        setUnlockPassword('');
+        showToast('Diary unlocked.');
+      } catch {
+        setUnlockError('Incorrect password or unable to decrypt your diary.');
+      }
+    };
+
+    const handleLogout = () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      encryptionKeyRef.current = null;
+      setIsLocked(false);
+      setEntriesReady(false);
+      setPendingPrompt('');
+      setUnlockPassword('');
+      setUnlockError('');
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      setUser(null);
+      setActiveEntryId(null);
+      showToast('You have been logged out.');
+      navigate('home');
+    };
+
+    const handleNameChange = (newName) => {
+      if (!user) return;
+      const updatedUser = { ...user, name: newName };
+      setUser(updatedUser);
+      try {
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
+        const currentKey = (user.username || user.email || '').toLowerCase();
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const updatedUsers = users.map((u) =>
+          (u.username || u.email || '').toLowerCase() === currentKey
+            ? { ...u, name: newName }
+            : u
+        );
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+      } catch {}
+    };
+
+    const handleChangeUsername = () => {
+      setSettingsUsernameMsg('');
+      const currentKey = (user?.username || user?.email || '').toLowerCase();
+      const nextUsername = settingsUsername.trim().toLowerCase().replace(/^@+/, '');
+
+      if (!nextUsername) {
+        setSettingsUsernameMsg('Please enter a username.');
+        return;
+      }
+      if (/\s/.test(nextUsername)) {
+        setSettingsUsernameMsg('Usernames cannot contain spaces.');
+        return;
+      }
+      if (nextUsername === currentKey) {
+        setSettingsUsernameMsg('That is already your current username.');
+        return;
+      }
+
+      try {
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const taken = users.some(
+          (u) =>
+            (u.username || u.email || '').toLowerCase() === nextUsername &&
+            (u.username || u.email || '').toLowerCase() !== currentKey
+        );
+        if (taken) {
+          setSettingsUsernameMsg('That username is already taken. Please choose another.');
+          return;
+        }
+
+        const updatedUsers = users.map((u) => {
+          if ((u.username || u.email || '').toLowerCase() === currentKey) {
+            return { ...u, username: nextUsername };
+          }
+          return u;
+        });
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+
+        const oldEntriesKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${currentKey}`;
+        const newEntriesKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${nextUsername}`;
+        const existingEntries = localStorage.getItem(oldEntriesKey);
+        if (existingEntries !== null) {
+          localStorage.setItem(newEntriesKey, existingEntries);
+          localStorage.removeItem(oldEntriesKey);
+        }
+
+        const updatedUser = { name: user.name, username: nextUsername };
+        localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
+        setUser(updatedUser);
+        setSettingsUsername(nextUsername);
+        showToast('Username updated!');
+      } catch {
+        setSettingsUsernameMsg('Unable to update username. Please try again.');
+      }
+    };
+
+    const handleDeleteAccount = () => {
+      if (!user) return;
+      const userKey = (user.username || user.email || '').toLowerCase();
+      setConfirmState({
+        isOpen: true,
+        title: 'Delete your account?',
+        message:
+          'This action cannot be undone. All your journal entries, photos, moods, and everything saved in your account will be permanently deleted.',
+        confirmText: 'Delete permanently',
+        cancelText: 'Cancel',
+        danger: true,
+        onCancel: () => setConfirmState({ isOpen: false }),
+        onConfirm: () => {
+          try {
+            const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+            const remaining = users.filter(
+              (u) => (u.username || u.email || '').toLowerCase() !== userKey
+            );
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(remaining));
+            localStorage.removeItem(`${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`);
+            localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+          } catch {}
+          setConfirmState({ isOpen: false });
+          encryptionKeyRef.current = null;
+          setIsLocked(false);
+          setEntriesReady(false);
+          setUser(null);
+          setEntries([]);
+          setActiveEntryId(null);
+          showToast('Your account and saved entries have been deleted.');
+          navigate('home');
+        }
+      });
+    };
+
+    const openEntry = (entry) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const safeContent = sanitizeHtml(entry.content || '');
+      setActiveEntryId(entry.id);
+      setEditorTitle(entry.title || '');
+      setEditorMood(entry.mood || 'peaceful');
+      setEditorTags(entry.tags || []);
+      setEditorImages(entry.images || []);
+      setEditorFavorite(!!entry.favorite);
+      setEditorContent(safeContent);
+      setSaveStatus('All changes saved.');
+      navigate('editor');
+      setTimeout(() => {
+        if (editorRef.current) editorRef.current.innerHTML = safeContent;
+      }, 0);
+    };
+
+    const openNewEntry = (promptTitle = '', customDate = null) => {
+      if (!user) {
+        if (promptTitle) setPendingPrompt(promptTitle);
+        showToast(promptTitle ? 'Sign in to start writing this prompt.' : 'Sign in to start writing.');
+        setAuthMode('login');
+        navigate('auth');
+        return;
+      }
+      if (isLocked) {
+        if (promptTitle) setPendingPrompt(promptTitle);
+        showToast('Unlock your diary first to start a new page.');
+        navigate('dashboard');
+        return;
+      }
+      const nowIso = customDate ? customDate.toISOString() : new Date().toISOString();
+      const newEntry = {
+        id: generateId(),
+        title: promptTitle || '',
+        content: '',
+        mood: 'peaceful',
+        tags: [],
+        favorite: false,
+        images: [],
+        createdAt: nowIso,
+        updatedAt: nowIso
+      };
+      persistEntries([newEntry, ...entries]);
+      openEntry(newEntry);
+    };
+
+    useEffect(() => {
+      if (!pendingPrompt || !user || isLocked || !entriesReady) return;
+      const promptToOpen = pendingPrompt;
+      setPendingPrompt('');
+      openNewEntry(promptToOpen);
+    }, [pendingPrompt, user, isLocked, entriesReady]);
+
+    const saveCurrentEntry = useCallback((overrides = {}) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (!activeEntryId) return;
+      try {
+        const updatedAt = new Date().toISOString();
+        const nextEntries = entries.map((e) => {
+          if (e.id !== activeEntryId) return e;
+          const rawContent = overrides.content !== undefined ? overrides.content : editorContent;
+          return {
+            ...e,
+            title: overrides.title !== undefined ? overrides.title : editorTitle,
+            content: sanitizeHtml(rawContent),
+            mood: overrides.mood !== undefined ? overrides.mood : editorMood,
+            tags: overrides.tags !== undefined ? overrides.tags : editorTags,
+            images: overrides.images !== undefined ? overrides.images : editorImages,
+            favorite: overrides.favorite !== undefined ? overrides.favorite : editorFavorite,
+            updatedAt
+          };
+        });
+        persistEntries(nextEntries);
+        setSaveStatus('All changes saved.');
+      } catch {
+        setSaveStatus('Unable to save. Please try again.');
+      }
+    }, [activeEntryId, entries, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
+
+    const scheduleAutosave = (overrides = {}) => {
+      setSaveStatus('Saving...');
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
+    };
+
+    const handleDeleteEntry = (id) => {
+      if (!id) return;
+      setConfirmState({
+        isOpen: true,
+        title: 'Delete this page?',
+        message: 'This journal entry will be permanently removed from your diary.',
+        confirmText: 'Delete page',
+        onCancel: () => setConfirmState({ isOpen: false }),
+        onConfirm: () => {
+          if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+          }
+          persistEntries(entries.filter((e) => e.id !== id));
+          setConfirmState({ isOpen: false });
+          if (activeEntryId === id) setActiveEntryId(null);
+          showToast('Page deleted.');
+          navigate('journal');
+        }
+      });
+    };
+
+    const toggleFavoriteById = (id, e) => {
+      if (e) e.stopPropagation();
+      persistEntries(entries.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)));
+    };
+
+    const handleExecCommand = (cmd, val = null) => {
+      document.execCommand(cmd, false, val);
+      if (editorRef.current) {
+        const html = editorRef.current.innerHTML;
+        setEditorContent(html);
+        scheduleAutosave({ content: html });
+      }
+    };
+
+    const handleEditorPaste = (e) => {
+      e.preventDefault();
+      const htmlData = e.clipboardData?.getData('text/html');
+      const textData = e.clipboardData?.getData('text/plain') || '';
+      if (htmlData) {
+        const cleanHtml = sanitizeHtml(htmlData);
+        if (cleanHtml) {
+          document.execCommand('insertHTML', false, cleanHtml);
+        }
+      } else if (textData) {
+        document.execCommand('insertText', false, textData);
+      }
+      if (editorRef.current) {
+        const html = editorRef.current.innerHTML;
+        setEditorContent(html);
+        scheduleAutosave({ content: html });
+      }
+    };
+
+    const handleImageUpload = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const next = [...editorImages, { id: generateId(), src: reader.result, name: file.name }];
+        setEditorImages(next);
+        saveCurrentEntry({ images: next });
+        showToast('Photo added to your page.');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    };
+
+    const handleAddTag = (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const clean = tagInput.trim().toLowerCase().replace(/^#/, '');
+      if (!clean || editorTags.includes(clean)) { setTagInput(''); return; }
+      const next = [...editorTags, clean];
+      setEditorTags(next);
+      setTagInput('');
+      saveCurrentEntry({ tags: next });
+    };
+
+    const handleExportJSON = () => {
+      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dearie-journal-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Journal exported as JSON.');
+    };
+
+    const handleExportPDF = () => window.print();
+
+    const ctx = {
+      darkMode,
+      toggleTheme,
+      user,
+      entries,
+      filteredEntries,
+      activeEntry,
+      activeEntryId,
+      writingStreak,
+      randomMemory,
+      moodCounts,
+      promptIndex,
+      setPromptIndex,
+      isInstalled,
+      handleInstallClick,
+      openNewEntry,
+      openEntry,
+      toggleFavoriteById,
+      navigate,
+      authMode,
+      setAuthMode,
+      authName,
+      setAuthName,
+      authUsername,
+      setAuthUsername,
+      authUsernameStatus,
+      authPassword,
+      setAuthPassword,
+      showPassword,
+      setShowPassword,
+      authMessage,
+      setAuthMessage,
+      handleAuthSubmit,
+      unlockPassword,
+      setUnlockPassword,
+      showUnlockPassword,
+      setShowUnlockPassword,
+      unlockError,
+      setUnlockError,
+      handleUnlockSubmit,
+      handleLogout,
+      handleNameChange,
+      settingsUsername,
+      setSettingsUsername,
+      settingsUsernameMsg,
+      setSettingsUsernameMsg,
+      settingsUsernameStatus,
+      handleChangeUsername,
+      handleExportJSON,
+      handleExportPDF,
+      handleDeleteAccount,
+      searchQuery,
+      setSearchQuery,
+      filterMood,
+      setFilterMood,
+      sortBy,
+      setSortBy,
+      filterFavorites,
+      setFilterFavorites,
+      viewMode,
+      setViewMode,
+      editorTitle,
+      setEditorTitle,
+      editorMood,
+      setEditorMood,
+      editorTags,
+      setEditorTags,
+      tagInput,
+      setTagInput,
+      editorImages,
+      setEditorImages,
+      editorFavorite,
+      setEditorFavorite,
+      editorContent,
+      setEditorContent,
+      saveStatus,
+      editorRef,
+      saveCurrentEntry,
+      scheduleAutosave,
+      handleDeleteEntry,
+      handleExecCommand,
+      handleEditorPaste,
+      handleImageUpload,
+      handleAddTag
+    };
+
+    const renderNavbar = () => (
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <DearieLogo onClick={() => navigate(user ? 'dashboard' : 'home')} />
+
+          <nav
+            aria-label="Main navigation"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 text-sm text-[var(--text-muted)]"
+          >
+            {[
+              { id: 'home', label: 'Home' },
+              { id: 'about', label: 'About' },
+              { id: 'features', label: 'Features' },
+              { id: 'prompts', label: 'Prompts' },
+              { id: 'manual', label: 'Manual' },
+              ...(user
+                ? [
+                    { id: 'dashboard', label: 'Dashboard' },
+                    { id: 'journal', label: 'Journal' }
+                  ]
+                : [])
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.id)}
+                className={`px-3.5 py-1.5 rounded-full transition-colors whitespace-nowrap ${
+                  page === item.id
+                    ? 'bg-[var(--surface-alt)] text-[var(--text)] font-medium'
+                    : 'hover:text-[var(--text)] hover:bg-[var(--surface-alt)]/50'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition shrink-0"
+              aria-label="Toggle theme"
+            >
+              <Icon name={darkMode ? 'Sun' : 'Moon'} size={15} />
+            </button>
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => navigate('settings')}
+                className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition shrink-0"
+                aria-label="Settings"
+                title="Settings"
+              >
+                <Icon name="Settings" size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setAuthMode('login'); navigate('auth'); }}
+                className="hidden sm:inline-flex px-4 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition"
+              >
+                Log in
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+              className="hidden sm:inline-flex px-5 py-2 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition"
+            >
+              Start writing
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 rounded-full text-[var(--text)]"
+              aria-label="Toggle menu"
+            >
+              <Icon name={mobileMenuOpen ? 'X' : 'Menu'} size={20} />
+            </button>
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-[var(--border)] bg-[var(--surface)] px-5 py-4 space-y-3 text-sm">
+            <button type="button" onClick={() => navigate('home')} className="block w-full text-left py-1.5">Home</button>
+            <button type="button" onClick={() => navigate('about')} className="block w-full text-left py-1.5">About</button>
+            <button type="button" onClick={() => navigate('features')} className="block w-full text-left py-1.5">Features</button>
+            <button type="button" onClick={() => navigate('prompts')} className="block w-full text-left py-1.5">Prompts</button>
+            <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
+            {user ? (
+              <>
+                <button type="button" onClick={() => navigate('dashboard')} className="block w-full text-left py-1.5">Dashboard</button>
+                <button type="button" onClick={() => navigate('journal')} className="block w-full text-left py-1.5">Journal</button>
+                <button type="button" onClick={() => navigate('settings')} className="block w-full text-left py-1.5">Settings</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => { setAuthMode('login'); navigate('auth'); }} className="block w-full text-left py-1.5">Log in</button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (user) openNewEntry();
+                else { setAuthMode('signup'); navigate('auth'); }
+              }}
+              className="sm:hidden w-full mt-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium text-center hover:opacity-90 transition"
+            >
+              Start writing
+            </button>
+          </div>
+        )}
+      </header>
+    );
+
+    const renderFooter = () => (
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]/50 mt-auto">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+          <div className="space-y-3">
+            <DearieLogo size="md" onClick={() => navigate('home')} />
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
+          </div>
+          <div className="space-y-2.5">
+            <h4 className="font-serif text-[var(--text)]">Explore</h4>
+            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
+              <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
+              <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            <h4 className="font-serif text-[var(--text)]">Resources</h4>
+            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+              <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
+              <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
+              <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">Our story</button>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            <h4 className="font-serif text-[var(--text)]">Legal</h4>
+            <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
+              <button type="button" onClick={() => navigate('privacy')} className="hover:text-[var(--text)]">Privacy Policy</button>
+              <button type="button" onClick={() => navigate('terms')} className="hover:text-[var(--text)]">Terms of Service</button>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-[var(--border)]/60 py-5 px-5 sm:px-8 text-center text-xs text-[var(--text-muted)]">
+          Made with love, for all your little moments. ♡ · © {new Date().getFullYear()} dearie
+        </div>
+      </footer>
+    );
+
+    const renderProtected = (view) => {
+      if (!user) return renderAuth(ctx);
+      if (isLocked) return renderUnlock(ctx);
+      return view(ctx);
+    };
+
+    const renderContent = () => {
+      switch (page) {
+        case 'about': return renderAbout();
+        case 'features': return renderFeatures();
+        case 'auth': return renderAuth(ctx);
+        case 'dashboard': return renderProtected(renderDashboard);
+        case 'journal': return renderProtected(renderJournal);
+        case 'editor': return renderProtected(renderEditor);
+        case 'prompts': return renderPrompts(ctx);
+        case 'manual': return renderManual(ctx);
+        case 'settings': return renderProtected(renderSettings);
+        case 'privacy': return renderLegal('privacy');
+        case 'terms': return renderLegal('terms');
+        case 'home':
+        default: return renderHome(ctx);
+      }
+    };
+
+    return (
+      <div
+        className={`min-h-screen flex flex-col transition-colors duration-300 ${darkMode ? 'dark-theme dark' : 'light-theme'}`}
+        style={{ backgroundColor: 'var(--bg)', color: 'var(--text)', fontFamily: "'DM Sans', sans-serif" }}
+      >
+        {renderNavbar()}
+        {page !== 'home' && page !== 'editor' && (
+          <div className="max-w-6xl w-full mx-auto px-5 sm:px-8 pt-6 no-print">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition"
+              aria-label="Back to home"
+            >
+              <Icon name="ArrowLeft" size={15} />
+              <span>Back to home</span>
+            </button>
+          </div>
+        )}
+        <main className="flex-1">
+          <div key={page} className="page-enter">
+            {renderContent()}
+          </div>
+        </main>
+        {page !== 'editor' && renderFooter()}
+        <ConfirmModal {...confirmState} />
+        <Toast toast={toast} />
+      </div>
+    );
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(<App />);
+})();
