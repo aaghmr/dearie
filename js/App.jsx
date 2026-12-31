@@ -58,6 +58,72 @@
     return PATH_TO_PAGE[clean] || 'home';
   };
 
+  // Normalize browser language codes (e.g., "en" -> "en-US") for sharper speech accuracy
+  const normalizeVoiceLang = (lang) => {
+    if (!lang) return 'en-US';
+    const lower = lang.toLowerCase();
+    if (lower === 'en') return 'en-US';
+    if (lower === 'ne') return 'ne-NP';
+    if (lower === 'hi') return 'hi-IN';
+    if (lower === 'es') return 'es-ES';
+    if (lower === 'fr') return 'fr-FR';
+    if (lower === 'de') return 'de-DE';
+    if (lower === 'ja') return 'ja-JP';
+    if (lower === 'ko') return 'ko-KR';
+    if (lower === 'zh') return 'zh-CN';
+    if (lower === 'pt') return 'pt-BR';
+    if (lower === 'ar') return 'ar-SA';
+    return lang;
+  };
+
+  // Apply natural spoken punctuation & capitalization for English dictation
+  const formatSpokenText = (rawText, lang, existingText) => {
+    let text = (rawText || '').replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+
+    const isEnglish = (lang || 'en-US').toLowerCase().startsWith('en');
+    if (isEnglish) {
+      text = text
+        .replace(/\bnew paragraph\b/gi, '\n\n')
+        .replace(/\bnext paragraph\b/gi, '\n\n')
+        .replace(/\bnew line\b/gi, '\n')
+        .replace(/\bfull stop\b/gi, '.')
+        .replace(/\bperiod\b/gi, '.')
+        .replace(/\bcomma\b/gi, ',')
+        .replace(/\bquestion mark\b/gi, '?')
+        .replace(/\bexclamation (mark|point)\b/gi, '!')
+        .replace(/\s+([.,!?;:])/g, '$1')
+        .replace(/\bi\b/g, 'I')
+        .replace(/\bi'm\b/gi, "I'm")
+        .replace(/\bi've\b/gi, "I've")
+        .replace(/\bi'll\b/gi, "I'll")
+        .replace(/\bi'd\b/gi, "I'd");
+    }
+
+    // Capitalize after sentence-ending punctuation inside the phrase
+    text = text.replace(/([.!?]\s+|\n+)([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+
+    const trimmedExisting = (existingText || '').trimEnd();
+    const startsWithNewline = text.startsWith('\n');
+    const startsWithPunct = /^[.,!?;:]/.test(text);
+    const needsCap =
+      !startsWithNewline &&
+      !startsWithPunct &&
+      (trimmedExisting.length === 0 || /[.!?\n]$/.test(trimmedExisting));
+
+    if (needsCap) {
+      text = text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    const needsSpace =
+      !startsWithNewline &&
+      !startsWithPunct &&
+      (existingText || '').length > 0 &&
+      !/[\s\n]$/.test(existingText);
+
+    return (needsSpace ? ' ' : '') + text;
+  };
+
   function App() {
     const {
       STORAGE_KEYS,
@@ -129,17 +195,19 @@
     const editorRef = useRef(null);
     const saveTimerRef = useRef(null);
 
-    // Voice-to-Text (Speech Recognition) state & refs
+    // Upgraded Voice-to-Text (Speech Recognition) state & refs
     const voiceSupported = useMemo(
       () => typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition),
       []
     );
     const [isListening, setIsListening] = useState(false);
+    const [isVoiceStarting, setIsVoiceStarting] = useState(false);
     const [voiceInterim, setVoiceInterim] = useState('');
     const [voiceError, setVoiceError] = useState('');
+    const [canUndoVoice, setCanUndoVoice] = useState(false);
     const [voiceLang, setVoiceLang] = useState(() => {
       try {
-        return localStorage.getItem('dearie_voice_lang') || navigator.language || 'en-US';
+        return normalizeVoiceLang(localStorage.getItem('dearie_voice_lang') || navigator.language || 'en-US');
       } catch {
         return 'en-US';
       }
@@ -147,7 +215,12 @@
     const recognitionRef = useRef(null);
     const wantListeningRef = useRef(false);
     const voiceRestartTimerRef = useRef(null);
+    const voiceSessionIdRef = useRef(0);
+    const voiceInterimRef = useRef('');
+    const lastFinalRef = useRef({ text: '', time: 0 });
+    const lastVoiceSnapshotRef = useRef(null);
     const insertSpokenTextRef = useRef(null);
+    const startSpeechSessionRef = useRef(null);
 
     // Journal filter & view state
     const [searchQuery, setSearchQuery] = useState('');
@@ -181,15 +254,29 @@
       setSettingsUsernameMsg('');
     }, [user?.username, user?.email]);
 
-    // Stop speech recognition cleanly
-    const stopVoiceRecording = useCallback(() => {
+    // Stop speech recognition cleanly (flushes any remaining spoken words so nothing is lost)
+    const stopVoiceRecording = useCallback((flushPending = true) => {
       wantListeningRef.current = false;
+      voiceSessionIdRef.current += 1;
+
       if (voiceRestartTimerRef.current) {
         clearTimeout(voiceRestartTimerRef.current);
         voiceRestartTimerRef.current = null;
       }
+
+      if (flushPending && voiceInterimRef.current && insertSpokenTextRef.current) {
+        const pending = voiceInterimRef.current;
+        voiceInterimRef.current = '';
+        setVoiceInterim('');
+        insertSpokenTextRef.current(pending);
+      } else {
+        voiceInterimRef.current = '';
+        setVoiceInterim('');
+      }
+
       if (recognitionRef.current) {
         try {
+          recognitionRef.current.onstart = null;
           recognitionRef.current.onend = null;
           recognitionRef.current.onerror = null;
           recognitionRef.current.onresult = null;
@@ -198,7 +285,7 @@
         recognitionRef.current = null;
       }
       setIsListening(false);
-      setVoiceInterim('');
+      setIsVoiceStarting(false);
     }, []);
 
     useEffect(() => {
@@ -211,7 +298,7 @@
           clearTimeout(nameSyncTimerRef.current);
           nameSyncTimerRef.current = null;
         }
-        stopVoiceRecording();
+        stopVoiceRecording(false);
       };
     }, [stopVoiceRecording]);
 
@@ -225,7 +312,7 @@
       const handlePopState = () => {
         const nextPage = getPageFromPath(window.location.pathname);
         if (nextPage !== 'editor') {
-          stopVoiceRecording();
+          stopVoiceRecording(true);
           setVoiceError('');
         }
         const clean = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
@@ -552,7 +639,7 @@
 
     const navigate = (target) => {
       if (target !== 'editor') {
-        stopVoiceRecording();
+        stopVoiceRecording(true);
         setVoiceError('');
       }
       setPage(target);
@@ -859,7 +946,7 @@
     };
 
     const handleLogout = () => {
-      stopVoiceRecording();
+      stopVoiceRecording(false);
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -992,7 +1079,7 @@
         danger: true,
         onCancel: () => setConfirmState({ isOpen: false }),
         onConfirm: async () => {
-          stopVoiceRecording();
+          stopVoiceRecording(false);
           if (Cloud && Cloud.isEnabled() && authHashRef.current) {
             await Cloud.deleteAccount({
               username: userKey,
@@ -1024,8 +1111,10 @@
 
     // Entry CRUD
     const openEntry = (entry) => {
-      stopVoiceRecording();
+      stopVoiceRecording(false);
       setVoiceError('');
+      setCanUndoVoice(false);
+      lastVoiceSnapshotRef.current = null;
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -1117,20 +1206,48 @@
       saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
     }, [saveCurrentEntry]);
 
-    // Insert finalized speech cleanly into the editor & trigger autosave
+    // Insert finalized speech cleanly into the editor (with newline, punctuation, and Undo support)
     const insertSpokenText = useCallback((rawText) => {
       const el = editorRef.current;
       if (!el) return;
-      const cleaned = (rawText || '').trim();
-      if (!cleaned) return;
+      const cleanedRaw = (rawText || '').trim();
+      if (!cleanedRaw) return;
+
+      // Guard against Android Chrome emitting the exact same final chunk twice in a row
+      const now = Date.now();
+      const normKey = cleanedRaw.toLowerCase();
+      if (
+        lastFinalRef.current.text === normKey &&
+        now - lastFinalRef.current.time < 1200
+      ) {
+        return;
+      }
+      lastFinalRef.current = { text: normKey, time: now };
 
       const existingText = el.innerText || '';
-      const needsSpace = existingText.length > 0 && !/[\s\n]$/.test(existingText);
-      const needsCap = existingText.trim().length === 0 || /[.!?]\s*$/.test(existingText);
-      const formatted = needsCap
-        ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
-        : cleaned;
-      const toInsert = (needsSpace ? ' ' : '') + formatted;
+      const formatted = formatSpokenText(cleanedRaw, voiceLang, existingText);
+      if (!formatted) return;
+
+      // Save snapshot for 1-tap "Undo last"
+      lastVoiceSnapshotRef.current = el.innerHTML;
+      setCanUndoVoice(true);
+
+      // Build clean DOM fragment (converts \n into <br> so paragraphs work properly in contentEditable)
+      const frag = document.createDocumentFragment();
+      const parts = formatted.split('\n');
+      let lastNode = null;
+      parts.forEach((part, idx) => {
+        if (idx > 0) {
+          const br = document.createElement('br');
+          frag.appendChild(br);
+          lastNode = br;
+        }
+        if (part.length > 0) {
+          const tn = document.createTextNode(part);
+          frag.appendChild(tn);
+          lastNode = tn;
+        }
+      });
 
       const sel = window.getSelection();
       const isInsideEditor =
@@ -1141,93 +1258,158 @@
       if (isInsideEditor) {
         const range = sel.getRangeAt(0);
         range.deleteContents();
-        const textNode = document.createTextNode(toInsert);
-        range.insertNode(textNode);
-        range.setStartAfter(textNode);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
+        range.insertNode(frag);
+        if (lastNode) {
+          range.setStartAfter(lastNode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
       } else {
-        const textNode = document.createTextNode(toInsert);
-        el.appendChild(textNode);
+        el.appendChild(frag);
+        // Move caret cleanly to the end of the inserted phrase
+        if (lastNode && sel) {
+          const range = document.createRange();
+          range.setStartAfter(lastNode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
       }
 
       const html = el.innerHTML;
       setEditorContent(html);
       scheduleAutosave({ content: html });
-    }, [scheduleAutosave]);
+    }, [voiceLang, scheduleAutosave]);
 
     useEffect(() => {
       insertSpokenTextRef.current = insertSpokenText;
     }, [insertSpokenText]);
 
+    const undoLastVoicePhrase = useCallback(() => {
+      const el = editorRef.current;
+      if (!el || lastVoiceSnapshotRef.current === null) return;
+      const restored = lastVoiceSnapshotRef.current;
+      lastVoiceSnapshotRef.current = null;
+      setCanUndoVoice(false);
+      el.innerHTML = restored;
+      setEditorContent(restored);
+      scheduleAutosave({ content: restored });
+      showToast('Removed last spoken phrase.');
+    }, [scheduleAutosave]);
+
+    // Fast, mobile-safe SpeechRecognition session launcher (creates a fresh instance on every restart)
     const startSpeechSession = useCallback((langToUse) => {
       const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognitionAPI) {
         setVoiceError('Voice journaling works best in Chrome, Safari, or Edge.');
+        setIsVoiceStarting(false);
+        setIsListening(false);
         return;
       }
 
+      // Clean up any stale instance first
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.onstart = null;
+          recognitionRef.current.onend = null;
+          recognitionRef.current.onerror = null;
+          recognitionRef.current.onresult = null;
+          recognitionRef.current.abort();
+        } catch {}
+        recognitionRef.current = null;
+      }
+
+      const sessionId = ++voiceSessionIdRef.current;
+      const isAndroid = /Android/i.test(navigator.userAgent || '');
+
       const recognition = new SpeechRecognitionAPI();
-      recognition.continuous = true;
+      // Android Chrome duplicates words in continuous mode; single-utterance + seamless fresh restart is rock-solid
+      recognition.continuous = !isAndroid;
       recognition.interimResults = true;
-      recognition.lang = langToUse;
+      recognition.maxAlternatives = 1;
+      recognition.lang = normalizeVoiceLang(langToUse);
+
+      let finalizedCount = 0;
 
       recognition.onstart = () => {
+        if (sessionId !== voiceSessionIdRef.current) return;
+        setIsVoiceStarting(false);
         setIsListening(true);
         setVoiceError('');
       };
 
       recognition.onresult = (event) => {
+        if (sessionId !== voiceSessionIdRef.current) return;
         let interim = '';
         let finalChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+
+        const startIdx = Math.max(event.resultIndex || 0, finalizedCount);
+        for (let i = startIdx; i < event.results.length; i++) {
           const result = event.results[i];
           const text = result[0]?.transcript || '';
           if (result.isFinal) {
-            finalChunk += text;
+            finalChunk += (finalChunk ? ' ' : '') + text.trim();
+            finalizedCount = i + 1;
           } else {
             interim += text;
           }
         }
-        setVoiceInterim(interim.trim());
+
+        const cleanInterim = interim.trim();
+        voiceInterimRef.current = cleanInterim;
+        setVoiceInterim(cleanInterim);
+
         if (finalChunk.trim() && insertSpokenTextRef.current) {
           insertSpokenTextRef.current(finalChunk);
         }
       };
 
       recognition.onerror = (event) => {
+        if (sessionId !== voiceSessionIdRef.current) return;
         const err = event.error;
         if (err === 'no-speech' || err === 'aborted') {
           return;
         }
         wantListeningRef.current = false;
+        setIsVoiceStarting(false);
         setIsListening(false);
+        voiceInterimRef.current = '';
         setVoiceInterim('');
         if (err === 'not-allowed' || err === 'service-not-allowed') {
-          setVoiceError('Microphone access was blocked. Please allow microphone permission in your browser settings.');
+          setVoiceError('Microphone access was blocked. Allow microphone permission in your browser bar and tap Speak again.');
         } else if (err === 'audio-capture') {
-          setVoiceError('No microphone was found on your device.');
+          setVoiceError('No microphone was detected on your device.');
         } else if (err === 'network') {
-          setVoiceError('Speech recognition needs an internet connection.');
+          setVoiceError('Voice typing needs an internet connection to transcribe speech.');
         } else {
-          setVoiceError('Could not start voice typing. Please try again.');
+          setVoiceError('Could not start voice typing. Please try tapping Speak again.');
         }
       };
 
       recognition.onend = () => {
-        setVoiceInterim('');
+        if (sessionId !== voiceSessionIdRef.current) return;
+
+        // Flush any unfinalized phrase before restarting or ending so nothing is ever lost
+        if (voiceInterimRef.current && insertSpokenTextRef.current) {
+          const leftover = voiceInterimRef.current;
+          voiceInterimRef.current = '';
+          setVoiceInterim('');
+          insertSpokenTextRef.current(leftover);
+        } else {
+          voiceInterimRef.current = '';
+          setVoiceInterim('');
+        }
+
         if (wantListeningRef.current) {
           voiceRestartTimerRef.current = setTimeout(() => {
-            if (!wantListeningRef.current) return;
-            try {
-              recognition.start();
-            } catch {
-              wantListeningRef.current = false;
-              setIsListening(false);
+            if (!wantListeningRef.current || sessionId !== voiceSessionIdRef.current) return;
+            if (startSpeechSessionRef.current) {
+              startSpeechSessionRef.current(langToUse);
             }
-          }, 180);
+          }, 120);
         } else {
+          setIsVoiceStarting(false);
           setIsListening(false);
         }
       };
@@ -1237,14 +1419,20 @@
         recognition.start();
       } catch {
         wantListeningRef.current = false;
+        setIsVoiceStarting(false);
         setIsListening(false);
         setVoiceError('Could not start voice typing. Please try again.');
       }
     }, []);
 
-    const toggleVoiceRecording = useCallback(async () => {
-      if (isListening || wantListeningRef.current) {
-        stopVoiceRecording();
+    useEffect(() => {
+      startSpeechSessionRef.current = startSpeechSession;
+    }, [startSpeechSession]);
+
+    // Starts synchronously inside the click handler (zero lag, full Safari/iOS compatibility)
+    const toggleVoiceRecording = useCallback(() => {
+      if (isListening || isVoiceStarting || wantListeningRef.current) {
+        stopVoiceRecording(true);
         return;
       }
 
@@ -1254,35 +1442,21 @@
       }
 
       setVoiceError('');
-
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach((track) => track.stop());
-        } catch (err) {
-          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-            setVoiceError('Microphone permission was denied. Please allow microphone access in your browser bar and try again.');
-          } else if (err && err.name === 'NotFoundError') {
-            setVoiceError('No microphone was detected on your device.');
-          } else {
-            setVoiceError('Could not access your microphone. Please check your device settings.');
-          }
-          return;
-        }
-      }
-
+      setIsVoiceStarting(true);
       wantListeningRef.current = true;
       startSpeechSession(voiceLang);
-    }, [isListening, voiceSupported, voiceLang, stopVoiceRecording, startSpeechSession]);
+    }, [isListening, isVoiceStarting, voiceSupported, voiceLang, stopVoiceRecording, startSpeechSession]);
 
     const handleVoiceLangChange = useCallback((nextLang) => {
-      setVoiceLang(nextLang);
-      try { localStorage.setItem('dearie_voice_lang', nextLang); } catch {}
+      const normalized = normalizeVoiceLang(nextLang);
+      setVoiceLang(normalized);
+      try { localStorage.setItem('dearie_voice_lang', normalized); } catch {}
       if (wantListeningRef.current) {
-        stopVoiceRecording();
+        stopVoiceRecording(true);
         setTimeout(() => {
+          setIsVoiceStarting(true);
           wantListeningRef.current = true;
-          startSpeechSession(nextLang);
+          startSpeechSession(normalized);
         }, 120);
       }
     }, [stopVoiceRecording, startSpeechSession]);
@@ -1296,7 +1470,7 @@
         confirmText: 'Delete page',
         onCancel: () => setConfirmState({ isOpen: false }),
         onConfirm: () => {
-          stopVoiceRecording();
+          stopVoiceRecording(false);
           if (saveTimerRef.current) {
             clearTimeout(saveTimerRef.current);
             saveTimerRef.current = null;
@@ -1468,13 +1642,16 @@
       handleAddTag,
       voiceSupported,
       isListening,
+      isVoiceStarting,
       voiceInterim,
       voiceLang,
       voiceError,
       setVoiceError,
+      canUndoVoice,
       toggleVoiceRecording,
       stopVoiceRecording,
-      handleVoiceLangChange
+      handleVoiceLangChange,
+      undoLastVoicePhrase
     };
 
     const renderNavbar = () => (
