@@ -21,6 +21,7 @@
       Icon,
       JournalCalendar,
       WRITING_PROMPTS,
+      getMoodPillStyle,
       getTimeGreeting,
       getMoodObj,
       formatDateShort,
@@ -103,7 +104,10 @@
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                              style={getMoodPillStyle(mood, darkMode)}
+                            >
                               <Icon name={mood.icon} size={11} /> {mood.label}
                             </span>
                             <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
@@ -137,7 +141,16 @@
   };
 
   const renderJournal = (ctx) => {
-    const { Icon, JournalCalendar, YearInPixels, MOODS, getMoodObj, formatDateShort, stripHtml } = window.Dearie;
+    const {
+      Icon,
+      JournalCalendar,
+      YearInPixels,
+      MOODS,
+      getMoodPillStyle,
+      getMoodObj,
+      formatDateShort,
+      stripHtml
+    } = window.Dearie;
     const {
       entries,
       filteredEntries,
@@ -213,7 +226,10 @@
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px]" style={{ backgroundColor: darkMode ? mood.darkColor : mood.color }}>
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                          style={getMoodPillStyle(mood, darkMode)}
+                        >
                           <Icon name={mood.icon} size={11} /> {mood.label}
                         </span>
                         <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
@@ -239,7 +255,7 @@
   };
 
   const renderEditor = (ctx) => {
-    const { Icon, MOODS, countWords, getMoodObj, formatDateLong } = window.Dearie;
+    const { Icon, MOODS, getMoodPillStyle, countWords, getMoodObj, formatDateLong } = window.Dearie;
     const {
       activeEntry,
       activeEntryId,
@@ -291,7 +307,7 @@
           </button>
           <div className="flex items-center gap-2">
             <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mr-2">
-              <span className={`w-1.5 h-1.5 rounded-full ${saveStatus === 'Saving...' ? 'bg-[#DDBBB7] animate-pulse' : 'bg-[#CCD4C5]'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${saveStatus === 'Saving...' ? 'bg-[#DDBBB7] animate-pulse' : 'bg-[#A7F3D0]'}`} />
               {saveStatus}
             </span>
             <button type="button" onClick={() => { const nextFav = !editorFavorite; setEditorFavorite(nextFav); saveCurrentEntry({ favorite: nextFav }); }} className="p-2 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-alt)] transition" title="Bookmark entry">
@@ -305,7 +321,10 @@
         <article className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-12 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--border)]">
             <p className="font-serif italic text-sm text-[var(--text-muted)]">{activeEntry ? formatDateLong(activeEntry.createdAt) : formatDateLong(new Date().toISOString())}</p>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs self-start" style={{ backgroundColor: darkMode ? activeMood.darkColor : activeMood.color }}>
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium self-start"
+              style={getMoodPillStyle(activeMood, darkMode)}
+            >
               <Icon name={activeMood.icon} size={12} /> {activeMood.label}
             </span>
           </div>
@@ -435,11 +454,30 @@
           <div className="pt-6 border-t border-[var(--border)] space-y-3">
             <p className="text-xs uppercase tracking-widest text-[var(--text-muted)]">How are you feeling?</p>
             <div className="flex flex-wrap gap-2">
-              {MOODS.map((m) => (
-                <button key={m.id} type="button" onClick={() => { setEditorMood(m.id); saveCurrentEntry({ mood: m.id }); }} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${editorMood === m.id ? 'border-[#806E63] dark:border-[#DDBBB7] font-medium' : 'border-[var(--border)] opacity-75 hover:opacity-100'}`} style={{ backgroundColor: editorMood === m.id ? (darkMode ? m.darkColor : m.color) : 'transparent' }}>
-                  <Icon name={m.icon} size={12} /> {m.label}
-                </button>
-              ))}
+              {MOODS.map((m) => {
+                const isSelected = editorMood === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => { setEditorMood(m.id); saveCurrentEntry({ mood: m.id }); }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${
+                      isSelected
+                        ? 'font-medium'
+                        : 'border-[var(--border)] text-[var(--text)] opacity-80 hover:opacity-100'
+                    }`}
+                    style={isSelected ? getMoodPillStyle(m, darkMode) : undefined}
+                  >
+                    {!isSelected && (
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: m.color, boxShadow: `0 0 6px ${m.glow}` }}
+                      />
+                    )}
+                    <Icon name={m.icon} size={12} /> {m.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -463,7 +501,7 @@
   };
 
   const renderSettings = (ctx) => {
-    const { Icon, MOODS } = window.Dearie;
+    const { Icon, MOODS, getMoodPillStyle } = window.Dearie;
     const {
       user,
       handleNameChange,
@@ -570,7 +608,11 @@
           </div>
           <div className="flex flex-wrap gap-2">
             {MOODS.filter((m) => moodCounts[m.id]).map((m) => (
-              <div key={m.id} className="px-3.5 py-1.5 rounded-full text-xs flex items-center gap-1.5" style={{ backgroundColor: darkMode ? m.darkColor : m.color }}>
+              <div
+                key={m.id}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5"
+                style={getMoodPillStyle(m, darkMode)}
+              >
                 <Icon name={m.icon} size={12} /><span>{m.label}</span><span className="font-semibold ml-1">{moodCounts[m.id]}</span>
               </div>
             ))}
