@@ -1,9 +1,20 @@
-const CACHE_NAME = 'dearie-pwa-v1';
+const CACHE_NAME = 'dearie-pwa-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './styles.css',
   './manifest.json',
-  './dearie%20Logo.png'
+  './dearie%20Logo.png',
+  './js/constants.js',
+  './js/utils.js',
+  './js/e2ee.js',
+  './js/components/UI.jsx',
+  './js/components/JournalCalendar.jsx',
+  './js/components/InteractiveMoodJar.jsx',
+  './js/pages/StaticPages.jsx',
+  './js/pages/AuthPages.jsx',
+  './js/pages/JournalPages.jsx',
+  './js/App.jsx'
 ];
 
 // Install: cache core app shell
@@ -42,6 +53,14 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((res) => res || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(event.request).then((res) => {
+          if (res) return res;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+          return undefined;
+        })
+      )
   );
 });
