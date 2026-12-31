@@ -29,6 +29,7 @@
       renderSettings
     } = window.Dearie;
 
+    // Theme & navigation state
     const [darkMode, setDarkMode] = useState(() => {
       try { return localStorage.getItem(STORAGE_KEYS.THEME) !== 'light'; } catch { return true; }
     });
@@ -36,6 +37,7 @@
     const [page, setPage] = useState('home');
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+    // Auth & E2EE lock state
     const [user, setUser] = useState(() => {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
@@ -50,6 +52,7 @@
     const [unlockError, setUnlockError] = useState('');
     const [pendingPrompt, setPendingPrompt] = useState('');
 
+    // Journal entries & editor state
     const [entries, setEntries] = useState([]);
     const [activeEntryId, setActiveEntryId] = useState(null);
 
@@ -84,16 +87,19 @@
     const voiceRestartTimerRef = useRef(null);
     const insertSpokenTextRef = useRef(null);
 
+    // Journal filter & view state
     const [searchQuery, setSearchQuery] = useState('');
     const [filterMood, setFilterMood] = useState('all');
     const [filterFavorites, setFilterFavorites] = useState(false);
     const [sortBy, setSortBy] = useState('newest');
     const [viewMode, setViewMode] = useState('grid');
 
+    // UI feedback state
     const [promptIndex, setPromptIndex] = useState(() => Math.floor(Math.random() * WRITING_PROMPTS.length));
     const [toast, setToast] = useState(null);
     const [confirmState, setConfirmState] = useState({ isOpen: false });
 
+    // Auth & Settings form state
     const [authMode, setAuthMode] = useState('login');
     const [authName, setAuthName] = useState('');
     const [authUsername, setAuthUsername] = useState('');
@@ -108,6 +114,7 @@
       setSettingsUsernameMsg('');
     }, [user?.username, user?.email]);
 
+    // Stop speech recognition cleanly
     const stopVoiceRecording = useCallback(() => {
       wantListeningRef.current = false;
       if (voiceRestartTimerRef.current) {
@@ -137,6 +144,7 @@
       };
     }, [stopVoiceRecording]);
 
+    // Live username availability check
     const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
       const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
       if (!cleaned) return null;
@@ -173,6 +181,7 @@
       [settingsUsername, user, checkUsernameAvailability]
     );
 
+    // PWA install handling
     const [installPromptEvent, setInstallPromptEvent] = useState(null);
     const [isInstalled, setIsInstalled] = useState(() => {
       try {
@@ -221,6 +230,7 @@
       }
     };
 
+    // Theme persistence & synchronized transition
     useEffect(() => {
       try { localStorage.setItem(STORAGE_KEYS.THEME, darkMode ? 'dark' : 'light'); } catch {}
     }, [darkMode]);
@@ -234,6 +244,7 @@
       }, 320);
     }, []);
 
+    // Subtle scroll-reveal observer for homepage
     useEffect(() => {
       if (page !== 'home') return;
       const els = document.querySelectorAll('.reveal');
@@ -257,6 +268,7 @@
       return () => observer.disconnect();
     }, [page]);
 
+    // Load & decrypt entries for active user
     useEffect(() => {
       let cancelled = false;
       const loadUserEntries = async () => {
@@ -391,6 +403,7 @@
         });
     }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
+    // Auth handlers (checks both username and legacy email fields consistently)
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
       setAuthMessage('');
@@ -411,7 +424,7 @@
       try {
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         if (authMode === 'signup') {
-          const taken = users.some((u) => (u.username || '').toLowerCase() === username);
+          const taken = users.some((u) => (u.username || u.email || '').toLowerCase() === username);
           if (taken) {
             setAuthMessage('That username is already taken. Please choose a different one.');
             return;
@@ -433,10 +446,11 @@
           );
           setUser({ name: newUser.name, username: newUser.username });
           setIsLocked(false);
+          setAuthPassword('');
           showToast(`Welcome to dearie, ${newUser.name}!`);
           navigate('dashboard');
         } else {
-          const found = users.find((u) => (u.username || '').toLowerCase() === username);
+          const found = users.find((u) => (u.username || u.email || '').toLowerCase() === username);
           if (!found) {
             setAuthMessage('Incorrect username or password. Please try again.');
             return;
@@ -459,20 +473,22 @@
             derivedKey = await E2EE.deriveKey(authPassword, salt);
             const verifier = await E2EE.createVerifier(derivedKey);
             const updatedUsers = users.map((u) => {
-              if ((u.username || '').toLowerCase() !== username) return u;
+              if ((u.username || u.email || '').toLowerCase() !== username) return u;
               const { password: _removed, ...rest } = u;
-              return { ...rest, salt, verifier };
+              return { ...rest, username: u.username || u.email, salt, verifier };
             });
             localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
           }
 
+          const resolvedUsername = found.username || found.email;
           encryptionKeyRef.current = derivedKey;
           localStorage.setItem(
             STORAGE_KEYS.CURRENT_USER,
-            JSON.stringify({ name: found.name, username: found.username })
+            JSON.stringify({ name: found.name, username: resolvedUsername })
           );
-          setUser({ name: found.name, username: found.username });
+          setUser({ name: found.name, username: resolvedUsername });
           setIsLocked(false);
+          setAuthPassword('');
           navigate('dashboard');
         }
       } catch {
@@ -512,7 +528,7 @@
           const updatedUsers = users.map((u) => {
             if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
             const { password: _removed, ...rest } = u;
-            return { ...rest, salt, verifier };
+            return { ...rest, username: u.username || u.email, salt, verifier };
           });
           localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
         }
@@ -659,6 +675,7 @@
       });
     };
 
+    // Entry CRUD
     const openEntry = (entry) => {
       stopVoiceRecording();
       setVoiceError('');
@@ -1018,6 +1035,7 @@
 
     const handleExportPDF = () => window.print();
 
+    // Shared context object passed to page renderers
     const ctx = {
       darkMode,
       toggleTheme,
