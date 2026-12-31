@@ -20,6 +20,17 @@ window.Dearie.E2EE = {
       ['encrypt', 'decrypt']
     );
   },
+  // Domain-separated proof for cloud writes (cannot be used to derive the AES encryption key)
+  async deriveAuthHash(password, saltB64) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: enc.encode('dearie-auth-v1:' + saltB64), iterations: 100000, hash: 'SHA-256' },
+      baseKey,
+      256
+    );
+    return btoa(String.fromCharCode(...new Uint8Array(bits)));
+  },
   async encryptJson(data, key) {
     const iv = new Uint8Array(12);
     crypto.getRandomValues(iv);
@@ -51,3 +62,5 @@ window.Dearie.E2EE = {
     }
   }
 };
+
+
