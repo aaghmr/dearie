@@ -8,16 +8,97 @@ window.Dearie.STORAGE_KEYS = {
 };
 
 window.Dearie.MOODS = [
-  { id: 'happy', label: 'Happy', color: '#E8CFCA', darkColor: '#6E4C47', icon: 'Sun' },
-  { id: 'peaceful', label: 'Peaceful', color: '#CCD4C5', darkColor: '#485443', icon: 'Feather' },
-  { id: 'grateful', label: 'Grateful', color: '#DDBBB7', darkColor: '#634340', icon: 'Heart' },
-  { id: 'loved', label: 'Loved', color: '#EBD3D3', darkColor: '#6E464C', icon: 'Flower2' },
-  { id: 'excited', label: 'Excited', color: '#F0DEC4', darkColor: '#695638', icon: 'Sparkles' },
-  { id: 'tired', label: 'Tired', color: '#DEDAD3', darkColor: '#4D4842', icon: 'Moon' },
-  { id: 'sad', label: 'Sad', color: '#CFD8DC', darkColor: '#424E54', icon: 'CloudRain' },
-  { id: 'anxious', label: 'Anxious', color: '#E3D5CA', darkColor: '#594A40', icon: 'Wind' },
-  { id: 'neutral', label: 'Neutral', color: '#EAE5DD', darkColor: '#4A453E', icon: 'Coffee' }
+  {
+    id: 'happy',
+    label: 'Happy',
+    color: '#FFE382',
+    darkColor: 'rgba(255, 227, 130, 0.20)',
+    glow: 'rgba(255, 227, 130, 0.55)',
+    icon: 'Sun'
+  },
+  {
+    id: 'peaceful',
+    label: 'Peaceful',
+    color: '#A7F3D0',
+    darkColor: 'rgba(167, 243, 208, 0.19)',
+    glow: 'rgba(167, 243, 208, 0.52)',
+    icon: 'Feather'
+  },
+  {
+    id: 'grateful',
+    label: 'Grateful',
+    color: '#FFB8C9',
+    darkColor: 'rgba(255, 184, 201, 0.21)',
+    glow: 'rgba(255, 184, 201, 0.55)',
+    icon: 'Heart'
+  },
+  {
+    id: 'loved',
+    label: 'Loved',
+    color: '#FFACE4',
+    darkColor: 'rgba(255, 172, 228, 0.21)',
+    glow: 'rgba(255, 172, 228, 0.55)',
+    icon: 'Flower2'
+  },
+  {
+    id: 'excited',
+    label: 'Excited',
+    color: '#FFC48C',
+    darkColor: 'rgba(255, 196, 140, 0.21)',
+    glow: 'rgba(255, 196, 140, 0.55)',
+    icon: 'Sparkles'
+  },
+  {
+    id: 'tired',
+    label: 'Tired',
+    color: '#C9B6FF',
+    darkColor: 'rgba(201, 182, 255, 0.21)',
+    glow: 'rgba(201, 182, 255, 0.55)',
+    icon: 'Moon'
+  },
+  {
+    id: 'sad',
+    label: 'Sad',
+    color: '#A6DCFF',
+    darkColor: 'rgba(166, 220, 255, 0.20)',
+    glow: 'rgba(166, 220, 255, 0.55)',
+    icon: 'CloudRain'
+  },
+  {
+    id: 'anxious',
+    label: 'Anxious',
+    color: '#FFAFA3',
+    darkColor: 'rgba(255, 175, 163, 0.21)',
+    glow: 'rgba(255, 175, 163, 0.55)',
+    icon: 'Wind'
+  },
+  {
+    id: 'neutral',
+    label: 'Neutral',
+    color: '#DCE5F2',
+    darkColor: 'rgba(220, 229, 242, 0.18)',
+    glow: 'rgba(220, 229, 242, 0.45)',
+    icon: 'Coffee'
+  }
 ];
+
+window.Dearie.getMoodPillStyle = (mood, darkMode) => {
+  if (!mood) return {};
+  if (darkMode) {
+    return {
+      backgroundColor: mood.darkColor,
+      color: mood.color,
+      border: `1px solid ${mood.glow}`,
+      boxShadow: `0 0 12px ${mood.darkColor}`
+    };
+  }
+  return {
+    backgroundColor: mood.color,
+    color: '#2F2B28',
+    border: '1px solid rgba(47, 43, 40, 0.08)',
+    boxShadow: `0 2px 10px ${mood.glow}`
+  };
+};
 
 window.Dearie.WRITING_PROMPTS = [
   "What made you smile today, even just a little?",
