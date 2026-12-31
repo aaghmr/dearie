@@ -1248,6 +1248,10 @@
       };
 
       const handleLogout = () => {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
         encryptionKeyRef.current = null;
         setIsLocked(false);
         setEntriesReady(false);
@@ -1428,6 +1432,10 @@
 
       // Entry CRUD
       const openEntry = (entry) => {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
         setActiveEntryId(entry.id);
         setEditorTitle(entry.title || '');
         setEditorMood(entry.mood || 'peaceful');
@@ -1482,6 +1490,10 @@
       }, [user, isLocked, entriesReady, pendingPrompt]);
 
       const saveCurrentEntry = useCallback((overrides = {}) => {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
         if (!activeEntryId) return;
         try {
           const updatedAt = new Date().toISOString();
@@ -1505,10 +1517,22 @@
         }
       }, [activeEntryId, entries, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
 
+      useEffect(() => {
+        return () => {
+          if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+          }
+        };
+      }, []);
+
       const scheduleAutosave = (overrides = {}) => {
         setSaveStatus('Saving...');
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
+        saveTimerRef.current = setTimeout(() => {
+          saveTimerRef.current = null;
+          saveCurrentEntry(overrides);
+        }, 550);
       };
 
       const handleDeleteEntry = (id) => {
@@ -1520,6 +1544,10 @@
           confirmText: 'Delete page',
           onCancel: () => setConfirmState({ isOpen: false }),
           onConfirm: () => {
+            if (saveTimerRef.current) {
+              clearTimeout(saveTimerRef.current);
+              saveTimerRef.current = null;
+            }
             persistEntries(entries.filter((e) => e.id !== id));
             setConfirmState({ isOpen: false });
             if (activeEntryId === id) setActiveEntryId(null);
