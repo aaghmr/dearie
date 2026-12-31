@@ -303,15 +303,23 @@
       return 'Good evening';
     };
 
+    const toLocalDateKey = (dateInput) => {
+      const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
     const calculateStreak = (entries) => {
       if (!entries.length) return 0;
-      const dates = new Set(entries.map((e) => new Date(e.createdAt).toISOString().slice(0, 10)));
+      const dates = new Set(entries.map((e) => toLocalDateKey(e.createdAt)));
       let streak = 0;
       const cursor = new Date();
-      if (!dates.has(cursor.toISOString().slice(0, 10))) {
+      if (!dates.has(toLocalDateKey(cursor))) {
         cursor.setDate(cursor.getDate() - 1);
       }
-      while (dates.has(cursor.toISOString().slice(0, 10))) {
+      while (dates.has(toLocalDateKey(cursor))) {
         streak += 1;
         cursor.setDate(cursor.getDate() - 1);
       }
@@ -454,8 +462,7 @@
       const entriesByDay = useMemo(() => {
         const map = {};
         entries.forEach((entry) => {
-          const d = new Date(entry.createdAt);
-          const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+          const key = toLocalDateKey(entry.createdAt);
           if (!map[key]) map[key] = [];
           map[key].push(entry);
         });
@@ -490,7 +497,7 @@
           <div className="grid grid-cols-7 gap-1">
             {cells.map((day, idx) => {
               if (!day) return <div key={idx} />;
-              const key = `${year}-${month}-${day}`;
+              const key = toLocalDateKey(new Date(year, month, day));
               const dayEntries = entriesByDay[key] || [];
               const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
               return (
