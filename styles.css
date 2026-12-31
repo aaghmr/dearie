@@ -83,6 +83,31 @@ body {
     transform: translate3d(48px, 48px, 0);
   }
 }
+/* Smooth animated voice-to-text equalizer bars */
+@keyframes voiceWave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+.voice-wave-bar {
+  display: inline-block;
+  width: 2.5px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #FF6B7A;
+  transform-origin: center;
+  animation: voiceWave 0.95s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.voice-wave-bar.is-speaking {
+  background-color: #FFB8C9;
+  animation-duration: 0.55s;
+}
 /* Native zero-latency hardware fountain pen cursor (pastel green default, red on clickable, subtle glow) */
 @media (hover: hover) and (pointer: fine) {
   .light-theme {
@@ -204,7 +229,8 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .home-grid-layer { animation: none; }
+  .home-grid-layer,
+  .voice-wave-bar { animation: none; }
 }
 @media print {
   header, footer, button, .no-print, .home-grid-bg { display: none !important; }
