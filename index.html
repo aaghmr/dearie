@@ -265,10 +265,64 @@
 
     const generateId = () => `entry-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+    const ALLOWED_HTML_TAGS = new Set([
+      'P', 'BR', 'DIV', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE',
+      'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE'
+    ]);
+
+    const BLOCKED_HTML_TAGS = new Set([
+      'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META',
+      'SVG', 'MATH', 'FORM', 'INPUT', 'TEXTAREA', 'BUTTON', 'NOSCRIPT', 'TEMPLATE'
+    ]);
+
+    const sanitizeHtml = (html = '') => {
+      if (!html) return '';
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const cleanNode = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            return document.createTextNode(node.nodeValue || '');
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return null;
+          const tag = node.tagName.toUpperCase();
+          if (BLOCKED_HTML_TAGS.has(tag)) return null;
+
+          if (ALLOWED_HTML_TAGS.has(tag)) {
+            const el = document.createElement(tag.toLowerCase());
+            node.childNodes.forEach((child) => {
+              const cleaned = cleanNode(child);
+              if (cleaned) el.appendChild(cleaned);
+            });
+            return el;
+          }
+
+          const frag = document.createDocumentFragment();
+          node.childNodes.forEach((child) => {
+            const cleaned = cleanNode(child);
+            if (cleaned) frag.appendChild(cleaned);
+          });
+          return frag;
+        };
+
+        const wrapper = document.createElement('div');
+        doc.body.childNodes.forEach((child) => {
+          const cleaned = cleanNode(child);
+          if (cleaned) wrapper.appendChild(cleaned);
+        });
+        return wrapper.innerHTML;
+      } catch {
+        return '';
+      }
+    };
+
     const stripHtml = (html = '') => {
-      const div = document.createElement('div');
-      div.innerHTML = html;
-      return (div.textContent || div.innerText || '').trim();
+      if (!html) return '';
+      try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return (doc.body.textContent || '').trim();
+      } catch {
+        return '';
+      }
     };
 
     const countWords = (html = '') => {
@@ -330,6 +384,7 @@
 
     // Lightweight client-side AES-256-GCM End-to-End Encryption
     const E2EE = {
+      VERIFIER_TOKEN: 'dearie-valid',
       generateSalt() {
         const bytes = new Uint8Array(16);
         crypto.getRandomValues(bytes);
@@ -367,12 +422,12 @@
         return JSON.parse(new TextDecoder().decode(plain));
       },
       async createVerifier(key) {
-        return this.encryptJson({ check: 'dearie-valid' }, key);
+        return this.encryptJson({ token: this.VERIFIER_TOKEN }, key);
       },
       async verifyKey(verifier, key) {
         try {
           const decoded = await this.decryptJson(verifier, key);
-          return !!(decoded && decoded.check === 'dearie-valid');
+          return decoded && decoded.token === this.VERIFIER_TOKEN;
         } catch {
           return false;
         }
@@ -474,7 +529,7 @@
       const cells = [];
       for (let i = 0; i < firstDay; i++) cells.push(null);
       for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-      const today = new Date();
+      const todayKey = toLocalDateKey(new Date());
 
       return (
         <div className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${compact ? 'p-4' : 'p-6'}`}>
@@ -497,16 +552,17 @@
           <div className="grid grid-cols-7 gap-1">
             {cells.map((day, idx) => {
               if (!day) return <div key={idx} />;
-              const key = toLocalDateKey(new Date(year, month, day));
+              const cellDate = new Date(year, month, day);
+              const key = toLocalDateKey(cellDate);
               const dayEntries = entriesByDay[key] || [];
-              const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
+              const isToday = key === todayKey;
               return (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => {
                     if (dayEntries.length > 0) onSelectEntry(dayEntries[0]);
-                    else if (onSelectDate) onSelectDate(new Date(year, month, day));
+                    else if (onSelectDate) onSelectDate(cellDate);
                   }}
                   className={`relative aspect-square rounded-xl flex flex-col items-center justify-center text-xs transition ${
                     isToday ? 'border border-[#DDBBB7] font-semibold text-[var(--text)]' : 'text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'
@@ -532,10 +588,8 @@
       const orbElsRef = useRef({});
       const dragRef = useRef({ id: null, offsetX: 0, offsetY: 0, lastX: 0, lastY: 0, vx: 0, vy: 0 });
       const rafRef = useRef(null);
-      const isRunningRef = useRef(false);
-      const stillFramesRef = useRef(0);
-      const lastTimeRef = useRef(0);
-      const spawnTimersRef = useRef([]);
+      const loopRunningRef = useRef(false);
+      const settleFramesRef = useRef(0);
       const [orbs, setOrbs] = useState([]);
 
       const getBounds = () => {
@@ -544,46 +598,35 @@
         return { w: el.clientWidth, h: el.clientHeight };
       };
 
-      const syncDom = useCallback(() => {
-        const bodies = bodiesRef.current;
-        for (let i = 0; i < bodies.length; i++) {
-          const b = bodies[i];
-          const el = orbElsRef.current[b.id];
-          if (el) {
-            el.style.transform = `translate3d(${b.x - b.r}px, ${b.y - b.r}px, 0) rotate(${b.rot}deg)`;
-          }
-        }
-      }, []);
+      const syncOrbTransform = (body) => {
+        const el = orbElsRef.current[body.id];
+        if (!el) return;
+        el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
+      };
 
-      const wakeLoop = useCallback(() => {
-        stillFramesRef.current = 0;
-        if (isRunningRef.current) return;
-        isRunningRef.current = true;
-        lastTimeRef.current = performance.now();
+      const startLoop = useCallback(() => {
+        if (loopRunningRef.current) return;
+        loopRunningRef.current = true;
+        settleFramesRef.current = 0;
+        let lastTime = performance.now();
 
         const step = (now) => {
-          const dt = Math.min((now - lastTimeRef.current) / 16.67, 2);
-          lastTimeRef.current = now;
+          const dt = Math.min((now - lastTime) / 16.67, 2);
+          lastTime = now;
           const { w, h } = getBounds();
           const bodies = bodiesRef.current;
-
-          if (!bodies.length) {
-            isRunningRef.current = false;
-            rafRef.current = null;
-            return;
-          }
-
           const gravity = 0.42;
           const damping = 0.72;
           const friction = 0.96;
-          let allStill = !dragRef.current.id;
+
+          let maxSpeed = 0;
 
           for (let i = 0; i < bodies.length; i++) {
             const b = bodies[i];
-            if (dragRef.current.id === b.id) continue;
-
-            const prevX = b.x;
-            const prevY = b.y;
+            if (dragRef.current.id === b.id) {
+              maxSpeed = 999;
+              continue;
+            }
 
             b.vy += gravity * dt;
             b.x += b.vx * dt;
@@ -609,15 +652,8 @@
               b.vrot *= 0.85;
             }
 
-            if (
-              Math.abs(b.x - prevX) > 0.05 ||
-              Math.abs(b.y - prevY) > 0.05 ||
-              Math.abs(b.vx) > 0.08 ||
-              Math.abs(b.vy) > 0.08 ||
-              Math.abs(b.vrot) > 0.08
-            ) {
-              allStill = false;
-            }
+            const speed = Math.hypot(b.vx, b.vy) + Math.abs(b.vrot);
+            if (speed > maxSpeed) maxSpeed = speed;
           }
 
           // Orb-to-orb soft collisions
@@ -631,7 +667,6 @@
               const minDist = a.r + b.r + 2;
               if (dist < minDist) {
                 const overlap = (minDist - dist) * 0.5;
-                if (overlap > 0.05) allStill = false;
                 const nx = dx / dist;
                 const ny = dy / dist;
                 if (dragRef.current.id !== a.id) {
@@ -655,29 +690,40 @@
                     b.vx += impulse * nx;
                     b.vy += impulse * ny;
                   }
+                  if (Math.abs(impulse) > 0.15) {
+                    maxSpeed = Math.max(maxSpeed, Math.abs(impulse));
+                  }
                 }
               }
             }
           }
 
-          syncDom();
+          for (let i = 0; i < bodies.length; i++) {
+            syncOrbTransform(bodies[i]);
+          }
 
-          if (allStill) {
-            stillFramesRef.current += 1;
-            if (stillFramesRef.current >= 25) {
-              isRunningRef.current = false;
-              rafRef.current = null;
-              return;
-            }
+          if (bodies.length === 0 || (dragRef.current.id === null && maxSpeed < 0.08)) {
+            settleFramesRef.current += 1;
           } else {
-            stillFramesRef.current = 0;
+            settleFramesRef.current = 0;
+          }
+
+          if (settleFramesRef.current >= 24) {
+            loopRunningRef.current = false;
+            rafRef.current = null;
+            return;
           }
 
           rafRef.current = requestAnimationFrame(step);
         };
 
         rafRef.current = requestAnimationFrame(step);
-      }, [syncDom]);
+      }, []);
+
+      const wakeLoop = useCallback(() => {
+        settleFramesRef.current = 0;
+        startLoop();
+      }, [startLoop]);
 
       const spawnMoodOrb = useCallback((mood, customX = null) => {
         const { w } = getBounds();
@@ -695,8 +741,13 @@
           vrot: (Math.random() - 0.5) * 2.2
         };
         // Cap at 14 orbs so the jar always looks cozy and uncluttered
-        bodiesRef.current = [...bodiesRef.current.slice(-13), body];
-        setOrbs(bodiesRef.current.map((b) => ({ id: b.id, mood: b.mood, r: b.r })));
+        const nextBodies = [...bodiesRef.current.slice(-13), body];
+        const keptIds = new Set(nextBodies.map((b) => b.id));
+        Object.keys(orbElsRef.current).forEach((id) => {
+          if (!keptIds.has(id)) delete orbElsRef.current[id];
+        });
+        bodiesRef.current = nextBodies;
+        setOrbs(nextBodies.map((b) => ({ id: b.id, mood: b.mood, r: b.r })));
         wakeLoop();
       }, [wakeLoop]);
 
@@ -710,44 +761,32 @@
       };
 
       const resetJar = () => {
-        spawnTimersRef.current.forEach(clearTimeout);
-        spawnTimersRef.current = [];
         bodiesRef.current = [];
+        orbElsRef.current = {};
         setOrbs([]);
-        spawnTimersRef.current = MOODS.slice(0, 5).map((m, i) =>
-          setTimeout(() => spawnMoodOrb(m, 55 + i * 44), i * 110)
-        );
+        MOODS.slice(0, 5).forEach((m, i) => {
+          setTimeout(() => spawnMoodOrb(m, 55 + i * 44), i * 110);
+        });
       };
 
       // Seed the jar with a few gentle moods on mount
       useEffect(() => {
         bodiesRef.current = [];
+        orbElsRef.current = {};
         setOrbs([]);
         const initial = MOODS.slice(0, 5);
-        spawnTimersRef.current = initial.map((m, i) =>
+        const timers = initial.map((m, i) =>
           setTimeout(() => spawnMoodOrb(m, 50 + i * 44), i * 120)
         );
-        return () => {
-          spawnTimersRef.current.forEach(clearTimeout);
-          spawnTimersRef.current = [];
-        };
-      }, [spawnMoodOrb]);
-
-      // Position newly mounted orbs and wake on resize; clean up loop on unmount
-      useEffect(() => {
-        syncDom();
-      }, [orbs, syncDom]);
-
-      useEffect(() => {
         const handleResize = () => wakeLoop();
         window.addEventListener('resize', handleResize);
         return () => {
+          timers.forEach(clearTimeout);
           window.removeEventListener('resize', handleResize);
           if (rafRef.current) cancelAnimationFrame(rafRef.current);
-          rafRef.current = null;
-          isRunningRef.current = false;
+          loopRunningRef.current = false;
         };
-      }, [wakeLoop]);
+      }, [spawnMoodOrb, wakeLoop]);
 
       const getPointerPos = (e) => {
         const rect = containerRef.current.getBoundingClientRect();
@@ -756,9 +795,9 @@
         return { x: clientX - rect.left, y: clientY - rect.top };
       };
 
-      const startDrag = (e, id) => {
+      const startDrag = (e, orbId) => {
         e.stopPropagation();
-        const body = bodiesRef.current.find((b) => b.id === id);
+        const body = bodiesRef.current.find((b) => b.id === orbId);
         if (!body) return;
         const pos = getPointerPos(e);
         dragRef.current = {
@@ -789,10 +828,7 @@
         body.y = Math.max(body.r + 6, Math.min(h - body.r - 6, pos.y - dragRef.current.offsetY));
         body.vx = 0;
         body.vy = 0;
-        const el = orbElsRef.current[body.id];
-        if (el) {
-          el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
-        }
+        syncOrbTransform(body);
       };
 
       const endDrag = () => {
@@ -870,36 +906,36 @@
               />
 
               {/* Physics Mood Orbs */}
-              {orbs.map((b) => (
-                <button
-                  key={b.id}
-                  ref={(el) => {
-                    if (el) {
-                      orbElsRef.current[b.id] = el;
-                      const body = bodiesRef.current.find((item) => item.id === b.id);
-                      if (body) {
-                        el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
-                      }
-                    } else {
-                      delete orbElsRef.current[b.id];
-                    }
-                  }}
-                  type="button"
-                  onMouseDown={(e) => startDrag(e, b.id)}
-                  onTouchStart={(e) => startDrag(e, b.id)}
-                  onDoubleClick={() => onPickMood(b.mood)}
-                  title={`${b.mood.label} — drag to toss`}
-                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 shadow-md cursor-grab active:cursor-grabbing will-change-transform"
-                  style={{
-                    width: `${b.r * 2}px`,
-                    height: `${b.r * 2}px`,
-                    backgroundColor: darkMode ? b.mood.darkColor : b.mood.color,
-                    color: darkMode ? '#F2F2F2' : '#34312F'
-                  }}
-                >
-                  <Icon name={b.mood.icon} size={18} />
-                </button>
-              ))}
+              {orbs.map((orb) => {
+                const body = bodiesRef.current.find((b) => b.id === orb.id);
+                const initX = body ? body.x - orb.r : 0;
+                const initY = body ? body.y - orb.r : 0;
+                const initRot = body ? body.rot : 0;
+                return (
+                  <button
+                    key={orb.id}
+                    ref={(el) => {
+                      if (el) orbElsRef.current[orb.id] = el;
+                      else delete orbElsRef.current[orb.id];
+                    }}
+                    type="button"
+                    onMouseDown={(e) => startDrag(e, orb.id)}
+                    onTouchStart={(e) => startDrag(e, orb.id)}
+                    onDoubleClick={() => onPickMood(orb.mood)}
+                    title={`${orb.mood.label} — drag to toss`}
+                    className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 shadow-md cursor-grab active:cursor-grabbing will-change-transform"
+                    style={{
+                      width: `${orb.r * 2}px`,
+                      height: `${orb.r * 2}px`,
+                      transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`,
+                      backgroundColor: darkMode ? orb.mood.darkColor : orb.mood.color,
+                      color: darkMode ? '#F2F2F2' : '#34312F'
+                    }}
+                  >
+                    <Icon name={orb.mood.icon} size={18} />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -946,14 +982,13 @@
       });
       const encryptionKeyRef = useRef(null);
       const [isLocked, setIsLocked] = useState(false);
+      const [entriesReady, setEntriesReady] = useState(false);
       const [unlockPassword, setUnlockPassword] = useState('');
       const [showUnlockPassword, setShowUnlockPassword] = useState(false);
       const [unlockError, setUnlockError] = useState('');
-      const [unlocking, setUnlocking] = useState(false);
+      const [pendingPrompt, setPendingPrompt] = useState('');
 
       const [entries, setEntries] = useState([]);
-      const [entriesReady, setEntriesReady] = useState(false);
-      const [pendingPrompt, setPendingPrompt] = useState(null);
       const [activeEntryId, setActiveEntryId] = useState(null);
 
       const [editorTitle, setEditorTitle] = useState('');
@@ -990,6 +1025,15 @@
         setSettingsUsername(user?.username || user?.email || '');
         setSettingsUsernameMsg('');
       }, [user?.username, user?.email]);
+
+      useEffect(() => {
+        return () => {
+          if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+          }
+        };
+      }, []);
 
       const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
         const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
@@ -1126,8 +1170,8 @@
             const raw = localStorage.getItem(key);
             if (!raw) {
               if (!cancelled) {
-                setIsLocked(false);
                 setEntries(DEMO_ENTRIES);
+                setIsLocked(false);
                 setEntriesReady(true);
               }
               if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
@@ -1141,7 +1185,7 @@
             const parsed = JSON.parse(raw);
             if (parsed && parsed.__e2ee) {
               if (!encryptionKeyRef.current) {
-                // Key is only kept in memory; lock diary until user re-enters password
+                // Key is only kept in memory; lock journal until password is re-entered
                 if (!cancelled) {
                   setEntries([]);
                   setIsLocked(true);
@@ -1151,14 +1195,14 @@
               }
               const decrypted = await E2EE.decryptJson(raw, encryptionKeyRef.current);
               if (!cancelled) {
-                setIsLocked(false);
                 setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+                setIsLocked(false);
                 setEntriesReady(true);
               }
             } else {
               if (!cancelled) {
-                setIsLocked(false);
                 setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+                setIsLocked(false);
                 setEntriesReady(true);
               }
               // Upgrade legacy plaintext entries to E2EE if key is unlocked
@@ -1170,6 +1214,7 @@
           } catch {
             if (!cancelled) {
               setEntries(DEMO_ENTRIES);
+              setIsLocked(false);
               setEntriesReady(true);
             }
           }
@@ -1179,21 +1224,10 @@
       }, [user]);
 
       const persistEntries = useCallback((updated) => {
-        if (!user) return;
+        if (!user || isLocked) return;
+        setEntries(updated);
         const userKey = user.username || user.email;
         const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
-        // Safety guard: never overwrite encrypted entries while locked / without the key
-        try {
-          const existingRaw = localStorage.getItem(storageKey);
-          if (existingRaw) {
-            const existingParsed = JSON.parse(existingRaw);
-            if (existingParsed && existingParsed.__e2ee && !encryptionKeyRef.current) {
-              setIsLocked(true);
-              return;
-            }
-          }
-        } catch {}
-        setEntries(updated);
         (async () => {
           try {
             if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
@@ -1204,7 +1238,7 @@
             }
           } catch {}
         })();
-      }, [user]);
+      }, [user, isLocked]);
 
       const showToast = (msg) => {
         setToast(msg);
@@ -1224,7 +1258,7 @@
         [entries.length]
       );
       const randomMemory = useMemo(
-        () => (randomMemoryId ? entries.find((e) => e.id === randomMemoryId) || entries[0] || null : null),
+        () => entries.find((e) => e.id === randomMemoryId) || entries[0] || null,
         [entries, randomMemoryId]
       );
 
@@ -1300,6 +1334,7 @@
               JSON.stringify({ name: newUser.name, username: newUser.username })
             );
             setUser({ name: newUser.name, username: newUser.username });
+            setIsLocked(false);
             showToast(`Welcome to dearie, ${newUser.name}!`);
             navigate('dashboard');
           } else {
@@ -1310,16 +1345,17 @@
               setAuthMessage('Incorrect username or password. Please try again.');
               return;
             }
+
             let derivedKey = null;
             if (found.verifier && found.salt) {
               derivedKey = await E2EE.deriveKey(authPassword, found.salt);
-              const isValid = await E2EE.verifyKey(found.verifier, derivedKey);
-              if (!isValid) {
+              const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+              if (!ok) {
                 setAuthMessage('Incorrect username or password. Please try again.');
                 return;
               }
             } else {
-              // Legacy account migration: verify plaintext password once, then replace with encrypted verifier
+              // Legacy account migration: verify once against old password, then strip plaintext password
               if (found.password !== authPassword) {
                 setAuthMessage('Incorrect username or password. Please try again.');
                 return;
@@ -1329,21 +1365,74 @@
               const verifier = await E2EE.createVerifier(derivedKey);
               const updatedUsers = users.map((u) => {
                 if ((u.username || '').toLowerCase() !== username) return u;
-                const { password, ...rest } = u;
+                const { password: _removed, ...rest } = u;
                 return { ...rest, salt, verifier };
               });
               localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
             }
+
             encryptionKeyRef.current = derivedKey;
             localStorage.setItem(
               STORAGE_KEYS.CURRENT_USER,
               JSON.stringify({ name: found.name, username: found.username })
             );
             setUser({ name: found.name, username: found.username });
+            setIsLocked(false);
             navigate('dashboard');
           }
         } catch {
           setAuthMessage('Unable to access local storage or encryption. Please check your browser settings.');
+        }
+      };
+
+      const handleUnlockSubmit = async (e) => {
+        e.preventDefault();
+        setUnlockError('');
+        if (!user) return;
+        try {
+          const userKey = (user.username || user.email || '').toLowerCase();
+          const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+          const found = users.find((u) => (u.username || u.email || '').toLowerCase() === userKey);
+          if (!found) {
+            setUnlockError('Account record not found. Please log out and sign in again.');
+            return;
+          }
+
+          let derivedKey = null;
+          if (found.verifier && found.salt) {
+            derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
+            const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+            if (!ok) {
+              setUnlockError('Incorrect password. Please try again.');
+              return;
+            }
+          } else {
+            if (found.password !== unlockPassword) {
+              setUnlockError('Incorrect password. Please try again.');
+              return;
+            }
+            const salt = found.salt || E2EE.generateSalt();
+            derivedKey = await E2EE.deriveKey(unlockPassword, salt);
+            const verifier = await E2EE.createVerifier(derivedKey);
+            const updatedUsers = users.map((u) => {
+              if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
+              const { password: _removed, ...rest } = u;
+              return { ...rest, salt, verifier };
+            });
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+          }
+
+          const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
+          const raw = localStorage.getItem(storageKey);
+          const decrypted = raw ? await E2EE.decryptJson(raw, derivedKey) : DEMO_ENTRIES;
+          encryptionKeyRef.current = derivedKey;
+          setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+          setIsLocked(false);
+          setEntriesReady(true);
+          setUnlockPassword('');
+          showToast('Diary unlocked.');
+        } catch {
+          setUnlockError('Incorrect password or unable to decrypt your diary.');
         }
       };
 
@@ -1355,7 +1444,7 @@
         encryptionKeyRef.current = null;
         setIsLocked(false);
         setEntriesReady(false);
-        setPendingPrompt(null);
+        setPendingPrompt('');
         setUnlockPassword('');
         setUnlockError('');
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
@@ -1365,74 +1454,17 @@
         navigate('home');
       };
 
-      const handleUnlockSubmit = async (e) => {
-        e.preventDefault();
+      const handleNameChange = (newName) => {
         if (!user) return;
-        setUnlockError('');
-        setUnlocking(true);
+        const updatedUser = { ...user, name: newName };
+        setUser(updatedUser);
         try {
-          const userKey = (user.username || user.email || '').toLowerCase();
-          const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
-          const found = users.find(
-            (u) => (u.username || u.email || '').toLowerCase() === userKey
-          );
-          if (!found || !found.salt) {
-            setUnlockError('Account encryption data not found. Please log out and sign in again.');
-            setUnlocking(false);
-            return;
-          }
-          const derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
-          if (found.verifier) {
-            const isValid = await E2EE.verifyKey(found.verifier, derivedKey);
-            if (!isValid) {
-              setUnlockError('Incorrect password. Please try again.');
-              setUnlocking(false);
-              return;
-            }
-          }
-          const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
-          const raw = localStorage.getItem(storageKey);
-          if (raw) {
-            const decrypted = await E2EE.decryptJson(raw, derivedKey);
-            encryptionKeyRef.current = derivedKey;
-            setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
-          } else {
-            encryptionKeyRef.current = derivedKey;
-            setEntries(DEMO_ENTRIES);
-          }
-          // Migrate legacy account on unlock if plaintext password is still stored
-          if (!found.verifier || found.password !== undefined) {
-            const verifier = found.verifier || await E2EE.createVerifier(derivedKey);
-            const updatedUsers = users.map((u) => {
-              if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
-              const { password, ...rest } = u;
-              return { ...rest, verifier };
-            });
-            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
-          }
-          setUnlockPassword('');
-          setShowUnlockPassword(false);
-          setIsLocked(false);
-          setEntriesReady(true);
-          showToast('Diary unlocked.');
-        } catch {
-          setUnlockError('Incorrect password. Please try again.');
-        } finally {
-          setUnlocking(false);
-        }
-      };
-
-      const handleNameChange = (nextName) => {
-        if (!user) return;
-        const updated = { ...user, name: nextName };
-        setUser(updated);
-        try {
-          localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updated));
+          localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
           const currentKey = (user.username || user.email || '').toLowerCase();
           const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
           const updatedUsers = users.map((u) =>
             (u.username || u.email || '').toLowerCase() === currentKey
-              ? { ...u, name: nextName }
+              ? { ...u, name: newName }
               : u
           );
           localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
@@ -1521,6 +1553,9 @@
               localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
             } catch {}
             setConfirmState({ isOpen: false });
+            encryptionKeyRef.current = null;
+            setIsLocked(false);
+            setEntriesReady(false);
             setUser(null);
             setEntries([]);
             setActiveEntryId(null);
@@ -1536,31 +1571,32 @@
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
         }
+        const safeContent = sanitizeHtml(entry.content || '');
         setActiveEntryId(entry.id);
         setEditorTitle(entry.title || '');
         setEditorMood(entry.mood || 'peaceful');
         setEditorTags(entry.tags || []);
         setEditorImages(entry.images || []);
         setEditorFavorite(!!entry.favorite);
-        setEditorContent(entry.content || '');
+        setEditorContent(safeContent);
         setSaveStatus('All changes saved.');
         navigate('editor');
         setTimeout(() => {
-          if (editorRef.current) editorRef.current.innerHTML = entry.content || '';
+          if (editorRef.current) editorRef.current.innerHTML = safeContent;
         }, 0);
       };
 
       const openNewEntry = (promptTitle = '', customDate = null) => {
         if (!user) {
           if (promptTitle) setPendingPrompt(promptTitle);
-          setAuthMode('login');
           showToast(promptTitle ? 'Sign in to start writing this prompt.' : 'Sign in to start writing.');
+          setAuthMode('login');
           navigate('auth');
           return;
         }
-        if (user && isLocked) {
+        if (isLocked) {
           if (promptTitle) setPendingPrompt(promptTitle);
-          showToast('Please unlock your diary first.');
+          showToast('Unlock your diary first to start a new page.');
           navigate('dashboard');
           return;
         }
@@ -1580,14 +1616,12 @@
         openEntry(newEntry);
       };
 
-      // Open any queued prompt once the user is signed in, unlocked, and entries are loaded
       useEffect(() => {
-        if (user && !isLocked && entriesReady && pendingPrompt) {
-          const promptToOpen = pendingPrompt;
-          setPendingPrompt(null);
-          openNewEntry(promptToOpen);
-        }
-      }, [user, isLocked, entriesReady, pendingPrompt]);
+        if (!pendingPrompt || !user || isLocked || !entriesReady) return;
+        const promptToOpen = pendingPrompt;
+        setPendingPrompt('');
+        openNewEntry(promptToOpen);
+      }, [pendingPrompt, user, isLocked, entriesReady]);
 
       const saveCurrentEntry = useCallback((overrides = {}) => {
         if (saveTimerRef.current) {
@@ -1599,10 +1633,11 @@
           const updatedAt = new Date().toISOString();
           const nextEntries = entries.map((e) => {
             if (e.id !== activeEntryId) return e;
+            const rawContent = overrides.content !== undefined ? overrides.content : editorContent;
             return {
               ...e,
               title: overrides.title !== undefined ? overrides.title : editorTitle,
-              content: overrides.content !== undefined ? overrides.content : editorContent,
+              content: sanitizeHtml(rawContent),
               mood: overrides.mood !== undefined ? overrides.mood : editorMood,
               tags: overrides.tags !== undefined ? overrides.tags : editorTags,
               images: overrides.images !== undefined ? overrides.images : editorImages,
@@ -1617,22 +1652,10 @@
         }
       }, [activeEntryId, entries, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
 
-      useEffect(() => {
-        return () => {
-          if (saveTimerRef.current) {
-            clearTimeout(saveTimerRef.current);
-            saveTimerRef.current = null;
-          }
-        };
-      }, []);
-
       const scheduleAutosave = (overrides = {}) => {
         setSaveStatus('Saving...');
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => {
-          saveTimerRef.current = null;
-          saveCurrentEntry(overrides);
-        }, 550);
+        saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
       };
 
       const handleDeleteEntry = (id) => {
@@ -1664,6 +1687,25 @@
 
       const handleExecCommand = (cmd, val = null) => {
         document.execCommand(cmd, false, val);
+        if (editorRef.current) {
+          const html = editorRef.current.innerHTML;
+          setEditorContent(html);
+          scheduleAutosave({ content: html });
+        }
+      };
+
+      const handleEditorPaste = (e) => {
+        e.preventDefault();
+        const htmlData = e.clipboardData?.getData('text/html');
+        const textData = e.clipboardData?.getData('text/plain') || '';
+        if (htmlData) {
+          const cleanHtml = sanitizeHtml(htmlData);
+          if (cleanHtml) {
+            document.execCommand('insertHTML', false, cleanHtml);
+          }
+        } else if (textData) {
+          document.execCommand('insertText', false, textData);
+        }
         if (editorRef.current) {
           const html = editorRef.current.innerHTML;
           setEditorContent(html);
@@ -1816,14 +1858,10 @@
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  if (user) {
-                    openNewEntry();
-                  } else {
-                    setAuthMode('signup');
-                    navigate('auth');
-                  }
+                  if (user) openNewEntry();
+                  else { setAuthMode('signup'); navigate('auth'); }
                 }}
-                className="sm:hidden block w-full text-center mt-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition"
+                className="sm:hidden w-full mt-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium text-center hover:opacity-90 transition"
               >
                 Start writing
               </button>
@@ -2254,6 +2292,62 @@
         </div>
       );
 
+      // Unlock Screen (after page refresh when E2EE key is cleared from memory)
+      const renderUnlock = () => (
+        <div className="max-w-md mx-auto px-5 py-16 sm:py-24">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm space-y-6">
+            <div className="text-center space-y-2">
+              <div className="w-12 h-12 rounded-full bg-[var(--surface-alt)] border border-[var(--border)] flex items-center justify-center mx-auto text-[#806E63] dark:text-[#DDBBB7] mb-3">
+                <Icon name="Lock" size={20} />
+              </div>
+              <h1 className="font-serif text-2xl text-[var(--text)]">Unlock your diary</h1>
+              <p className="text-sm text-[var(--text-muted)]">
+                Welcome back, <span className="text-[var(--text)] font-medium">{user?.name || user?.username}</span>. Enter your password to decrypt your journal.
+              </p>
+            </div>
+            <form onSubmit={handleUnlockSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Password</label>
+                <div className="relative">
+                  <input
+                    type={showUnlockPassword ? 'text' : 'password'}
+                    required
+                    autoFocus
+                    value={unlockPassword}
+                    onChange={(e) => {
+                      setUnlockPassword(e.target.value);
+                      if (unlockError) setUnlockError('');
+                    }}
+                    placeholder="••••••••"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUnlockPassword(!showUnlockPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                    aria-label="Toggle password visibility"
+                  >
+                    <Icon name={showUnlockPassword ? 'EyeOff' : 'Eye'} size={15} />
+                  </button>
+                </div>
+              </div>
+              {unlockError && (
+                <p className="text-xs text-[#9E5B55] dark:text-[#DDBBB7] bg-[#E8CFCA]/30 px-3 py-2 rounded-lg">{unlockError}</p>
+              )}
+              <button type="submit" className="w-full py-3 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition">
+                Unlock diary
+              </button>
+            </form>
+            <div className="text-center text-xs text-[var(--text-muted)] pt-1">
+              Not @{user?.username || user?.email}?{' '}
+              <button type="button" onClick={handleLogout} className="text-[var(--text)] font-medium underline underline-offset-2">
+                Log out
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+
       // Auth
       const renderAuth = () => (
         <div className="max-w-md mx-auto px-5 py-16 sm:py-24">
@@ -2356,71 +2450,6 @@
               )}
               {authMode === 'signup' && <p>Already have a diary? <button type="button" onClick={() => { setAuthMode('login'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Log in</button></p>}
               {authMode === 'forgot' && <button type="button" onClick={() => { setAuthMode('login'); setAuthMessage(''); }} className="text-[var(--text)] font-medium underline underline-offset-2">Back to log in</button>}
-            </div>
-          </div>
-        </div>
-      );
-
-      // Unlock screen (when page is refreshed and in-memory E2EE key needs to be re-derived)
-      const renderUnlock = () => (
-        <div className="max-w-md mx-auto px-5 py-16 sm:py-24">
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm space-y-6">
-            <div className="text-center space-y-2">
-              <div className="w-12 h-12 mx-auto rounded-full bg-[var(--surface-alt)] border border-[var(--border)] flex items-center justify-center text-[var(--text)] mb-3">
-                <Icon name="Lock" size={20} />
-              </div>
-              <h1 className="font-serif text-2xl text-[var(--text)]">Unlock your diary</h1>
-              <p className="text-sm text-[var(--text-muted)]">
-                Welcome back, <span className="text-[var(--text)] font-medium">@{user?.username || user?.name}</span>. Enter your password to decrypt your pages.
-              </p>
-            </div>
-            <form onSubmit={handleUnlockSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Password</label>
-                <div className="relative">
-                  <input
-                    type={showUnlockPassword ? 'text' : 'password'}
-                    required
-                    autoFocus
-                    value={unlockPassword}
-                    onChange={(e) => {
-                      setUnlockPassword(e.target.value);
-                      if (unlockError) setUnlockError('');
-                    }}
-                    placeholder="••••••••"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowUnlockPassword(!showUnlockPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-                    aria-label="Toggle password visibility"
-                  >
-                    <Icon name={showUnlockPassword ? 'EyeOff' : 'Eye'} size={15} />
-                  </button>
-                </div>
-              </div>
-              {unlockError && (
-                <p className="text-xs text-[#9E5B55] dark:text-[#DDBBB7] bg-[#E8CFCA]/30 px-3 py-2 rounded-lg">
-                  {unlockError}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={unlocking}
-                className="w-full py-3 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
-              >
-                {unlocking ? 'Unlocking...' : 'Unlock diary'}
-              </button>
-            </form>
-            <div className="text-center text-xs text-[var(--text-muted)] pt-2">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="hover:text-[var(--text)] underline underline-offset-2"
-              >
-                Not you? Log out
-              </button>
             </div>
           </div>
         </div>
@@ -2668,6 +2697,7 @@
                 contentEditable
                 suppressContentEditableWarning
                 onInput={(e) => { const html = e.currentTarget.innerHTML; setEditorContent(html); scheduleAutosave({ content: html }); }}
+                onPaste={handleEditorPaste}
                 data-placeholder={"Dear diary,\nTell me about your day..."}
                 className="dearie-editor min-h-[320px] text-base leading-[1.85] text-[var(--text)] focus:outline-none"
               />
@@ -2845,7 +2875,7 @@
       // Settings
       const renderSettings = () => (
         <div className="max-w-2xl mx-auto px-5 sm:px-8 py-12 space-y-8">
-          <h1 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Account & Preferences</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Account &amp; Preferences</h1>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
             <h2 className="font-serif text-xl text-[var(--text)]">Your profile</h2>
             <div className="space-y-3">
@@ -2987,17 +3017,23 @@
         </div>
       );
 
+      const renderProtected = (view) => {
+        if (!user) return renderAuth();
+        if (isLocked) return renderUnlock();
+        return view();
+      };
+
       const renderContent = () => {
         switch (page) {
           case 'about': return renderAbout();
           case 'features': return renderFeatures();
           case 'auth': return renderAuth();
-          case 'dashboard': return user ? (isLocked ? renderUnlock() : renderDashboard()) : renderAuth();
-          case 'journal': return user ? (isLocked ? renderUnlock() : renderJournal()) : renderAuth();
-          case 'editor': return user ? (isLocked ? renderUnlock() : renderEditor()) : renderAuth();
+          case 'dashboard': return renderProtected(renderDashboard);
+          case 'journal': return renderProtected(renderJournal);
+          case 'editor': return renderProtected(renderEditor);
           case 'prompts': return renderPrompts();
           case 'manual': return renderManual();
-          case 'settings': return user ? (isLocked ? renderUnlock() : renderSettings()) : renderAuth();
+          case 'settings': return renderProtected(renderSettings);
           case 'privacy': return renderLegal('privacy');
           case 'terms': return renderLegal('terms');
           case 'home':
