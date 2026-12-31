@@ -64,6 +64,7 @@
       WRITING_PROMPTS,
       DEMO_ENTRIES,
       E2EE,
+      Cloud,
       generateId,
       sanitizeHtml,
       stripHtml,
@@ -103,6 +104,8 @@
       } catch { return null; }
     });
     const encryptionKeyRef = useRef(null);
+    const authHashRef = useRef(null);
+    const nameSyncTimerRef = useRef(null);
     const [isLocked, setIsLocked] = useState(false);
     const [entriesReady, setEntriesReady] = useState(false);
     const [unlockPassword, setUnlockPassword] = useState('');
@@ -167,8 +170,10 @@
     const [authPassword, setAuthPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [authMessage, setAuthMessage] = useState('');
+    const [authUsernameStatus, setAuthUsernameStatus] = useState(null);
     const [settingsUsername, setSettingsUsername] = useState(() => user?.username || user?.email || '');
     const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
+    const [settingsUsernameStatus, setSettingsUsernameStatus] = useState(null);
 
     useEffect(() => {
       setSettingsUsername(user?.username || user?.email || '');
@@ -200,6 +205,10 @@
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
           saveTimerRef.current = null;
+        }
+        if (nameSyncTimerRef.current) {
+          clearTimeout(nameSyncTimerRef.current);
+          nameSyncTimerRef.current = null;
         }
         stopVoiceRecording();
       };
@@ -239,17 +248,25 @@
       }
     }, [page, user, isLocked, entriesReady, activeEntryId]);
 
-    // Live username availability check
-    const checkUsernameAvailability = useCallback((rawValue, excludeUsername = '') => {
-      const cleaned = (rawValue || '').trim().toLowerCase().replace(/^@+/, '');
-      if (!cleaned) return null;
-      if (/\s/.test(cleaned)) {
-        return { status: 'invalid', text: 'Usernames cannot contain spaces.' };
-      }
-      const exclude = (excludeUsername || '').trim().toLowerCase();
-      if (exclude && cleaned === exclude) {
-        return { status: 'current', text: 'Current username' };
-      }
+    // Helper: save user record into localStorage cache for offline access
+    const upsertLocalUser = (record) => {
+      try {
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const key = (record.username || '').toLowerCase();
+        const exists = users.some((u) => (u.username || u.email || '').toLowerCase() === key);
+        const updated = exists
+          ? users.map((u) =>
+              (u.username || u.email || '').toLowerCase() === key
+                ? { name: record.name, username: record.username, salt: record.salt, verifier: record.verifier }
+                : u
+            )
+          : [...users, { name: record.name, username: record.username, salt: record.salt, verifier: record.verifier }];
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updated));
+      } catch {}
+    };
+
+    // Live username availability check (Cloud + Local fallback)
+    const checkUsernameLocal = useCallback((cleaned, exclude) => {
       try {
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const taken = users.some(
@@ -257,24 +274,90 @@
             (u.username || u.email || '').toLowerCase() === cleaned &&
             (u.username || u.email || '').toLowerCase() !== exclude
         );
-        if (taken) {
-          return { status: 'taken', text: 'Username is already taken' };
-        }
-        return { status: 'available', text: 'Username is available' };
+        return taken
+          ? { status: 'taken', text: 'Username is already taken' }
+          : { status: 'available', text: 'Username is available' };
       } catch {
         return null;
       }
     }, []);
 
-    const authUsernameStatus = useMemo(
-      () => (authMode === 'signup' ? checkUsernameAvailability(authUsername) : null),
-      [authMode, authUsername, checkUsernameAvailability]
-    );
+    useEffect(() => {
+      if (authMode !== 'signup') {
+        setAuthUsernameStatus(null);
+        return;
+      }
+      const cleaned = (authUsername || '').trim().toLowerCase().replace(/^@+/, '');
+      if (!cleaned) {
+        setAuthUsernameStatus(null);
+        return;
+      }
+      if (/\s/.test(cleaned)) {
+        setAuthUsernameStatus({ status: 'invalid', text: 'Usernames cannot contain spaces.' });
+        return;
+      }
+      if (!Cloud || !Cloud.isEnabled()) {
+        setAuthUsernameStatus(checkUsernameLocal(cleaned, ''));
+        return;
+      }
+      let cancelled = false;
+      const timer = setTimeout(async () => {
+        const res = await Cloud.checkUsername(cleaned);
+        if (cancelled) return;
+        if (res.ok) {
+          setAuthUsernameStatus(
+            res.taken
+              ? { status: 'taken', text: 'Username is already taken' }
+              : { status: 'available', text: 'Username is available' }
+          );
+        } else {
+          setAuthUsernameStatus(checkUsernameLocal(cleaned, ''));
+        }
+      }, 320);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [authMode, authUsername, Cloud, checkUsernameLocal]);
 
-    const settingsUsernameStatus = useMemo(
-      () => checkUsernameAvailability(settingsUsername, user?.username || user?.email || ''),
-      [settingsUsername, user, checkUsernameAvailability]
-    );
+    useEffect(() => {
+      const exclude = (user?.username || user?.email || '').trim().toLowerCase();
+      const cleaned = (settingsUsername || '').trim().toLowerCase().replace(/^@+/, '');
+      if (!cleaned) {
+        setSettingsUsernameStatus(null);
+        return;
+      }
+      if (/\s/.test(cleaned)) {
+        setSettingsUsernameStatus({ status: 'invalid', text: 'Usernames cannot contain spaces.' });
+        return;
+      }
+      if (exclude && cleaned === exclude) {
+        setSettingsUsernameStatus({ status: 'current', text: 'Current username' });
+        return;
+      }
+      if (!Cloud || !Cloud.isEnabled()) {
+        setSettingsUsernameStatus(checkUsernameLocal(cleaned, exclude));
+        return;
+      }
+      let cancelled = false;
+      const timer = setTimeout(async () => {
+        const res = await Cloud.checkUsername(cleaned);
+        if (cancelled) return;
+        if (res.ok) {
+          setSettingsUsernameStatus(
+            res.taken
+              ? { status: 'taken', text: 'Username is already taken' }
+              : { status: 'available', text: 'Username is available' }
+          );
+        } else {
+          setSettingsUsernameStatus(checkUsernameLocal(cleaned, exclude));
+        }
+      }, 320);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }, [settingsUsername, user, Cloud, checkUsernameLocal]);
 
     // PWA install handling
     const [installPromptEvent, setInstallPromptEvent] = useState(null);
@@ -381,6 +464,14 @@
           const key = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
           const raw = localStorage.getItem(key);
           if (!raw) {
+            if (!encryptionKeyRef.current && Cloud && Cloud.isEnabled()) {
+              if (!cancelled) {
+                setEntries([]);
+                setIsLocked(true);
+                setEntriesReady(false);
+              }
+              return;
+            }
             if (!cancelled) {
               setEntries(DEMO_ENTRIES);
               setIsLocked(false);
@@ -431,24 +522,32 @@
       };
       loadUserEntries();
       return () => { cancelled = true; };
-    }, [user]);
+    }, [user, Cloud]);
 
+    // Save entries locally AND sync encrypted copy to Supabase cloud
     const persistEntries = useCallback((updated) => {
       if (!user || isLocked) return;
       setEntries(updated);
-      const userKey = user.username || user.email;
+      const userKey = (user.username || user.email || '').toLowerCase();
       const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
       (async () => {
         try {
           if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
             const encrypted = await E2EE.encryptJson(updated, encryptionKeyRef.current);
             localStorage.setItem(storageKey, encrypted);
+            if (Cloud && Cloud.isEnabled() && authHashRef.current) {
+              await Cloud.saveEntries({
+                username: userKey,
+                authHash: authHashRef.current,
+                encryptedEntries: encrypted
+              });
+            }
           } else {
             localStorage.setItem(storageKey, JSON.stringify(updated));
           }
         } catch {}
       })();
-    }, [user, isLocked]);
+    }, [user, isLocked, Cloud]);
 
     const navigate = (target) => {
       if (target !== 'editor') {
@@ -504,7 +603,7 @@
         });
     }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
-    // Auth handlers (checks both username and legacy email fields consistently)
+    // Auth handlers (Cloud-synced with automatic local migration & offline fallback)
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
       setAuthMessage('');
@@ -522,78 +621,168 @@
         return;
       }
 
+      const cloudEnabled = !!(Cloud && Cloud.isEnabled());
+
       try {
-        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         if (authMode === 'signup') {
-          const taken = users.some((u) => (u.username || u.email || '').toLowerCase() === username);
-          if (taken) {
-            setAuthMessage('That username is already taken. Please choose a different one.');
-            return;
-          }
           const salt = E2EE.generateSalt();
           const derivedKey = await E2EE.deriveKey(authPassword, salt);
           const verifier = await E2EE.createVerifier(derivedKey);
-          encryptionKeyRef.current = derivedKey;
-          const newUser = {
-            name: authName.trim() || username,
-            username,
-            salt,
-            verifier
-          };
-          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify([...users, newUser]));
-          localStorage.setItem(
-            STORAGE_KEYS.CURRENT_USER,
-            JSON.stringify({ name: newUser.name, username: newUser.username })
-          );
-          setUser({ name: newUser.name, username: newUser.username });
-          setIsLocked(false);
-          setAuthPassword('');
-          showToast(`Welcome to dearie, ${newUser.name}!`);
-          navigate('dashboard');
-        } else {
-          const found = users.find((u) => (u.username || u.email || '').toLowerCase() === username);
-          if (!found) {
-            setAuthMessage('Incorrect username or password. Please try again.');
-            return;
+          const authHash = await E2EE.deriveAuthHash(authPassword, salt);
+          const encryptedDemo = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+          const displayName = authName.trim() || username;
+
+          if (cloudEnabled) {
+            const res = await Cloud.signup({
+              username,
+              name: displayName,
+              salt,
+              verifier,
+              authHash,
+              encryptedEntries: encryptedDemo
+            });
+            if (!res.ok) {
+              if (res.error === 'taken') {
+                setAuthMessage('That username is already taken. Please choose a different one.');
+              } else {
+                setAuthMessage('Could not reach cloud sync. Please check your internet and try again.');
+              }
+              return;
+            }
+          } else {
+            const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+            const taken = users.some((u) => (u.username || u.email || '').toLowerCase() === username);
+            if (taken) {
+              setAuthMessage('That username is already taken. Please choose a different one.');
+              return;
+            }
           }
 
-          let derivedKey = null;
-          if (found.verifier && found.salt) {
-            derivedKey = await E2EE.deriveKey(authPassword, found.salt);
-            const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+          encryptionKeyRef.current = derivedKey;
+          authHashRef.current = authHash;
+          upsertLocalUser({ name: displayName, username, salt, verifier });
+          localStorage.setItem(`${STORAGE_KEYS.ENTRIES_PREFIX}${username}`, encryptedDemo);
+          localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify({ name: displayName, username }));
+          setUser({ name: displayName, username });
+          setIsLocked(false);
+          setAuthPassword('');
+          showToast(`Welcome to dearie, ${displayName}!`);
+          navigate('dashboard');
+          return;
+        }
+
+        // LOGIN FLOW
+        if (cloudEnabled) {
+          const cloudRes = await Cloud.getAccount(username);
+          if (cloudRes.ok) {
+            const derivedKey = await E2EE.deriveKey(authPassword, cloudRes.salt);
+            const ok = await E2EE.verifyKey(cloudRes.verifier, derivedKey);
             if (!ok) {
               setAuthMessage('Incorrect username or password. Please try again.');
               return;
             }
-          } else {
-            if (found.password !== authPassword) {
-              setAuthMessage('Incorrect username or password. Please try again.');
-              return;
-            }
-            const salt = found.salt || E2EE.generateSalt();
-            derivedKey = await E2EE.deriveKey(authPassword, salt);
-            const verifier = await E2EE.createVerifier(derivedKey);
-            const updatedUsers = users.map((u) => {
-              if ((u.username || u.email || '').toLowerCase() !== username) return u;
-              const { password: _removed, ...rest } = u;
-              return { ...rest, username: u.username || u.email, salt, verifier };
-            });
-            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
-          }
+            const authHash = await E2EE.deriveAuthHash(authPassword, cloudRes.salt);
+            encryptionKeyRef.current = derivedKey;
+            authHashRef.current = authHash;
 
-          const resolvedUsername = found.username || found.email;
-          encryptionKeyRef.current = derivedKey;
-          localStorage.setItem(
-            STORAGE_KEYS.CURRENT_USER,
-            JSON.stringify({ name: found.name, username: resolvedUsername })
-          );
-          setUser({ name: found.name, username: resolvedUsername });
-          setIsLocked(false);
-          setAuthPassword('');
-          navigate('dashboard');
+            upsertLocalUser({
+              name: cloudRes.name,
+              username: cloudRes.username,
+              salt: cloudRes.salt,
+              verifier: cloudRes.verifier
+            });
+            if (cloudRes.encrypted_entries) {
+              localStorage.setItem(
+                `${STORAGE_KEYS.ENTRIES_PREFIX}${cloudRes.username}`,
+                cloudRes.encrypted_entries
+              );
+            }
+            localStorage.setItem(
+              STORAGE_KEYS.CURRENT_USER,
+              JSON.stringify({ name: cloudRes.name, username: cloudRes.username })
+            );
+            setUser({ name: cloudRes.name, username: cloudRes.username });
+            setIsLocked(false);
+            setAuthPassword('');
+            navigate('dashboard');
+            return;
+          }
         }
+
+        // Fallback to localStorage (offline OR migrating an older local-only account up to cloud)
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+        const found = users.find((u) => (u.username || u.email || '').toLowerCase() === username);
+        if (!found) {
+          setAuthMessage('Incorrect username or password. Please try again.');
+          return;
+        }
+
+        let derivedKey = null;
+        let salt = found.salt;
+        let verifier = found.verifier;
+        if (found.verifier && found.salt) {
+          derivedKey = await E2EE.deriveKey(authPassword, found.salt);
+          const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+          if (!ok) {
+            setAuthMessage('Incorrect username or password. Please try again.');
+            return;
+          }
+        } else {
+          if (found.password !== authPassword) {
+            setAuthMessage('Incorrect username or password. Please try again.');
+            return;
+          }
+          salt = found.salt || E2EE.generateSalt();
+          derivedKey = await E2EE.deriveKey(authPassword, salt);
+          verifier = await E2EE.createVerifier(derivedKey);
+          upsertLocalUser({ name: found.name, username: found.username || found.email, salt, verifier });
+        }
+
+        const resolvedUsername = (found.username || found.email).toLowerCase();
+        const authHash = await E2EE.deriveAuthHash(authPassword, salt);
+        encryptionKeyRef.current = derivedKey;
+        authHashRef.current = authHash;
+
+        // If cloud is enabled and this was a pre-existing local account, seamlessly sync it to Supabase!
+        if (cloudEnabled) {
+          const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${resolvedUsername}`;
+          let rawEntries = localStorage.getItem(storageKey);
+          let encryptedEntries = null;
+          if (rawEntries) {
+            try {
+              const parsed = JSON.parse(rawEntries);
+              encryptedEntries = parsed && parsed.__e2ee
+                ? rawEntries
+                : await E2EE.encryptJson(parsed, derivedKey);
+            } catch {
+              encryptedEntries = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+            }
+          } else {
+            encryptedEntries = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+          }
+          const migrated = await Cloud.signup({
+            username: resolvedUsername,
+            name: found.name || resolvedUsername,
+            salt,
+            verifier,
+            authHash,
+            encryptedEntries
+          });
+          if (migrated.ok) {
+            showToast('Your diary is now synced to the cloud!');
+          }
+        }
+
+        localStorage.setItem(
+          STORAGE_KEYS.CURRENT_USER,
+          JSON.stringify({ name: found.name, username: resolvedUsername })
+        );
+        setUser({ name: found.name, username: resolvedUsername });
+        setIsLocked(false);
+        setAuthPassword('');
+        navigate('dashboard');
       } catch {
-        setAuthMessage('Unable to access local storage or encryption. Please check your browser settings.');
+        setAuthMessage('Unable to access storage or encryption. Please check your browser settings.');
       }
     };
 
@@ -603,41 +792,61 @@
       if (!user) return;
       try {
         const userKey = (user.username || user.email || '').toLowerCase();
-        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
-        const found = users.find((u) => (u.username || u.email || '').toLowerCase() === userKey);
-        if (!found) {
+        const cloudEnabled = !!(Cloud && Cloud.isEnabled());
+
+        let record = null;
+        let cloudEncrypted = null;
+        if (cloudEnabled) {
+          const cloudRes = await Cloud.getAccount(userKey);
+          if (cloudRes.ok) {
+            record = cloudRes;
+            cloudEncrypted = cloudRes.encrypted_entries || null;
+          }
+        }
+
+        if (!record) {
+          const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+          record = users.find((u) => (u.username || u.email || '').toLowerCase() === userKey);
+        }
+
+        if (!record) {
           setUnlockError('Account record not found. Please log out and sign in again.');
           return;
         }
 
         let derivedKey = null;
-        if (found.verifier && found.salt) {
-          derivedKey = await E2EE.deriveKey(unlockPassword, found.salt);
-          const ok = await E2EE.verifyKey(found.verifier, derivedKey);
+        let salt = record.salt;
+        let verifier = record.verifier;
+        if (record.verifier && record.salt) {
+          derivedKey = await E2EE.deriveKey(unlockPassword, record.salt);
+          const ok = await E2EE.verifyKey(record.verifier, derivedKey);
           if (!ok) {
             setUnlockError('Incorrect password. Please try again.');
             return;
           }
         } else {
-          if (found.password !== unlockPassword) {
+          if (record.password !== unlockPassword) {
             setUnlockError('Incorrect password. Please try again.');
             return;
           }
-          const salt = found.salt || E2EE.generateSalt();
+          salt = record.salt || E2EE.generateSalt();
           derivedKey = await E2EE.deriveKey(unlockPassword, salt);
-          const verifier = await E2EE.createVerifier(derivedKey);
-          const updatedUsers = users.map((u) => {
-            if ((u.username || u.email || '').toLowerCase() !== userKey) return u;
-            const { password: _removed, ...rest } = u;
-            return { ...rest, username: u.username || u.email, salt, verifier };
-          });
-          localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
+          verifier = await E2EE.createVerifier(derivedKey);
+          upsertLocalUser({ name: record.name, username: userKey, salt, verifier });
         }
 
-        const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${user.username || user.email}`;
-        const raw = localStorage.getItem(storageKey);
+        const authHash = await E2EE.deriveAuthHash(unlockPassword, salt);
+        const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+        const raw = cloudEncrypted || localStorage.getItem(storageKey);
         const decrypted = raw ? await E2EE.decryptJson(raw, derivedKey) : DEMO_ENTRIES;
+
+        if (cloudEncrypted) {
+          localStorage.setItem(storageKey, cloudEncrypted);
+          upsertLocalUser({ name: record.name, username: userKey, salt, verifier });
+        }
+
         encryptionKeyRef.current = derivedKey;
+        authHashRef.current = authHash;
         setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
         setIsLocked(false);
         setEntriesReady(true);
@@ -655,6 +864,7 @@
         saveTimerRef.current = null;
       }
       encryptionKeyRef.current = null;
+      authHashRef.current = null;
       setIsLocked(false);
       setEntriesReady(false);
       setPendingPrompt('');
@@ -671,9 +881,9 @@
       if (!user) return;
       const updatedUser = { ...user, name: newName };
       setUser(updatedUser);
+      const currentKey = (user.username || user.email || '').toLowerCase();
       try {
         localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
-        const currentKey = (user.username || user.email || '').toLowerCase();
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const updatedUsers = users.map((u) =>
           (u.username || u.email || '').toLowerCase() === currentKey
@@ -682,9 +892,20 @@
         );
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
       } catch {}
+
+      if (Cloud && Cloud.isEnabled() && authHashRef.current) {
+        if (nameSyncTimerRef.current) clearTimeout(nameSyncTimerRef.current);
+        nameSyncTimerRef.current = setTimeout(() => {
+          Cloud.updateProfile({
+            username: currentKey,
+            authHash: authHashRef.current,
+            newName: newName.trim() || currentKey
+          });
+        }, 500);
+      }
     };
 
-    const handleChangeUsername = () => {
+    const handleChangeUsername = async () => {
       setSettingsUsernameMsg('');
       const currentKey = (user?.username || user?.email || '').toLowerCase();
       const nextUsername = settingsUsername.trim().toLowerCase().replace(/^@+/, '');
@@ -703,17 +924,34 @@
       }
 
       try {
-        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
-        const taken = users.some(
-          (u) =>
-            (u.username || u.email || '').toLowerCase() === nextUsername &&
-            (u.username || u.email || '').toLowerCase() !== currentKey
-        );
-        if (taken) {
-          setSettingsUsernameMsg('That username is already taken. Please choose another.');
-          return;
+        if (Cloud && Cloud.isEnabled() && authHashRef.current) {
+          const res = await Cloud.updateProfile({
+            username: currentKey,
+            authHash: authHashRef.current,
+            newUsername: nextUsername
+          });
+          if (!res.ok) {
+            if (res.error === 'taken') {
+              setSettingsUsernameMsg('That username is already taken. Please choose another.');
+            } else {
+              setSettingsUsernameMsg('Unable to update username in the cloud. Please try again.');
+            }
+            return;
+          }
+        } else {
+          const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
+          const taken = users.some(
+            (u) =>
+              (u.username || u.email || '').toLowerCase() === nextUsername &&
+              (u.username || u.email || '').toLowerCase() !== currentKey
+          );
+          if (taken) {
+            setSettingsUsernameMsg('That username is already taken. Please choose another.');
+            return;
+          }
         }
 
+        const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const updatedUsers = users.map((u) => {
           if ((u.username || u.email || '').toLowerCase() === currentKey) {
             return { ...u, username: nextUsername };
@@ -752,8 +990,14 @@
         cancelText: 'Cancel',
         danger: true,
         onCancel: () => setConfirmState({ isOpen: false }),
-        onConfirm: () => {
+        onConfirm: async () => {
           stopVoiceRecording();
+          if (Cloud && Cloud.isEnabled() && authHashRef.current) {
+            await Cloud.deleteAccount({
+              username: userKey,
+              authHash: authHashRef.current
+            });
+          }
           try {
             const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
             const remaining = users.filter(
@@ -765,6 +1009,7 @@
           } catch {}
           setConfirmState({ isOpen: false });
           encryptionKeyRef.current = null;
+          authHashRef.current = null;
           setIsLocked(false);
           setEntriesReady(false);
           setUser(null);
