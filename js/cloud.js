@@ -2,7 +2,7 @@
   window.Dearie = window.Dearie || {};
 
   // 👇 PASTE YOUR 2 SUPABASE DETAILS BETWEEN THE SINGLE QUOTES 👇
-  const SUPABASE_URL = 'https://zoeltunmkqyeybtzmzci.supabase.co/rest/v1/';
+  const SUPABASE_URL = 'https://zoeltunmkqyeybtzmzci.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_rv-oFrMpJzE2QuzR4MjvqA_0O6FBBAF';
 
   const isConfigured =
