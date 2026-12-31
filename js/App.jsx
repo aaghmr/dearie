@@ -73,6 +73,7 @@
       DearieLogo,
       ConfirmModal,
       Toast,
+      GlowingPenCursor,
       renderHome,
       renderAbout,
       renderFeatures,
@@ -1683,6 +1684,7 @@
         {page !== 'editor' && renderFooter()}
         <ConfirmModal {...confirmState} />
         <Toast toast={toast} />
+        {GlowingPenCursor && <GlowingPenCursor darkMode={darkMode} />}
       </div>
     );
   }
