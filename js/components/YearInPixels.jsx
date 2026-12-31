@@ -12,6 +12,7 @@
     const {
       Icon,
       MOODS,
+      getMoodPillStyle,
       toLocalDateKey,
       getMoodObj,
       formatDateLong,
@@ -171,8 +172,10 @@
               Top mood
             </p>
             {topMood ? (
-              <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs text-[var(--text)]"
-                style={{ backgroundColor: darkMode ? topMood.darkColor : topMood.color }}>
+              <div
+                className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium"
+                style={getMoodPillStyle(topMood, darkMode)}
+              >
                 <Icon name={topMood.icon} size={11} />
                 <span className="truncate">{topMood.label}</span>
               </div>
@@ -192,12 +195,8 @@
                 </span>
                 {hoveredInfo.mood && (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] shrink-0"
-                    style={{
-                      backgroundColor: darkMode
-                        ? hoveredInfo.mood.darkColor
-                        : hoveredInfo.mood.color
-                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
+                    style={getMoodPillStyle(hoveredInfo.mood, darkMode)}
                   >
                     <Icon name={hoveredInfo.mood.icon} size={10} />
                     {hoveredInfo.mood.label}
@@ -297,32 +296,35 @@
                             ? `${dateLabel}: ${mood.label}${dayEntries.length > 1 ? ` (${dayEntries.length} entries)` : ''}`
                             : `${dateLabel}: No entry`
                         }
-                        className={`relative aspect-square rounded-[4px] sm:rounded-[6px] transition-all duration-200 focus:outline-none ${
+                        className={`relative aspect-square rounded-[5px] sm:rounded-[6px] transition-all duration-200 focus:outline-none ${
                           mood
-                            ? 'cursor-pointer hover:scale-110 hover:z-10 shadow-xs'
+                            ? 'cursor-pointer hover:scale-115 hover:z-10'
                             : isFuture
                               ? 'opacity-30 cursor-default bg-[var(--surface-alt)]/40 border border-[var(--border)]/40'
                               : 'cursor-pointer bg-[var(--surface-alt)]/60 border border-[var(--border)]/60 hover:border-[#DDBBB7] hover:scale-105'
                         } ${
                           isToday
-                            ? 'ring-2 ring-[var(--text)]/70 ring-offset-1 ring-offset-[var(--surface)]'
+                            ? 'ring-2 ring-[var(--text)]/75 ring-offset-1 ring-offset-[var(--surface)]'
                             : ''
                         } ${
                           isSelectedMulti
-                            ? 'ring-2 ring-[#DDBBB7] ring-offset-1 ring-offset-[var(--surface)] scale-110 z-10'
+                            ? 'ring-2 ring-[#FFB8C9] ring-offset-1 ring-offset-[var(--surface)] scale-110 z-10'
                             : ''
                         } ${isDimmed ? 'opacity-20 scale-95' : ''}`}
                         style={
                           mood
                             ? {
-                                backgroundColor: darkMode ? mood.darkColor : mood.color
+                                backgroundColor: mood.color,
+                                boxShadow: darkMode
+                                  ? `0 0 11px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.55)`
+                                  : `0 2px 9px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.7)`
                               }
                             : undefined
                         }
                       >
                         {dayEntries.length > 1 && (
                           <span
-                            className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-[var(--text)]/65"
+                            className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-[#2F2B28]/70"
                             aria-hidden="true"
                           />
                         )}
@@ -366,8 +368,8 @@
                         {entry.title || 'Untitled page'}
                       </span>
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] shrink-0"
-                        style={{ backgroundColor: darkMode ? m.darkColor : m.color }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0"
+                        style={getMoodPillStyle(m, darkMode)}
                       >
                         <Icon name={m.icon} size={10} /> {m.label}
                       </span>
@@ -409,24 +411,21 @@
                   onClick={() => setHighlightMood((prev) => (prev === m.id ? null : m.id))}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition ${
                     isSelected
-                      ? 'border-[#806E63] dark:border-[#DDBBB7] font-medium'
-                      : 'border-[var(--border)] hover:border-[#DDBBB7]/70'
+                      ? 'font-medium'
+                      : 'border-[var(--border)] hover:border-[#DDBBB7]/70 text-[var(--text)]'
                   } ${highlightMood && !isSelected ? 'opacity-45' : ''}`}
-                  style={{
-                    backgroundColor: isSelected
-                      ? darkMode
-                        ? m.darkColor
-                        : m.color
-                      : 'transparent'
-                  }}
+                  style={isSelected ? getMoodPillStyle(m, darkMode) : undefined}
                 >
                   <span
-                    className="w-2.5 h-2.5 rounded-[3px] shrink-0 border border-black/10 dark:border-white/15"
-                    style={{ backgroundColor: darkMode ? m.darkColor : m.color }}
+                    className="w-2.5 h-2.5 rounded-[3px] shrink-0"
+                    style={{
+                      backgroundColor: m.color,
+                      boxShadow: `0 0 8px ${m.glow}`
+                    }}
                   />
-                  <span className="text-[var(--text)]">{m.label}</span>
+                  <span>{m.label}</span>
                   {count > 0 && (
-                    <span className="text-[11px] text-[var(--text-muted)] font-medium">
+                    <span className="text-[11px] opacity-75 font-medium">
                       {count}
                     </span>
                   )}
