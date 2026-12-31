@@ -6,193 +6,200 @@
     const { darkMode, entries, user, isInstalled, handleInstallClick, openNewEntry, setAuthMode, navigate } = ctx;
 
     return (
-      <div className="space-y-20 sm:space-y-28 pb-24">
-        <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[#806E63] dark:text-[#DDBBB7]">
-                <Icon name="Sparkles" size={13} />
-                A little space for your everything.
-              </span>
+      <div className="relative pb-24">
+        {/* Smoothly scrolling subtle gridline background */}
+        <div className="home-grid-bg" aria-hidden="true">
+          <div className="home-grid-layer" />
+        </div>
 
-              <h1 className="font-serif text-4xl sm:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
-                Dearie, how was
-                <span className="block italic text-[#806E63] dark:text-[#DDBBB7] mt-1">your day?</span>
-              </h1>
+        <div className="relative z-10 space-y-20 sm:space-y-28">
+          <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[#806E63] dark:text-[#DDBBB7]">
+                  <Icon name="Sparkles" size={13} />
+                  A little space for your everything.
+                </span>
 
-              <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg mx-auto lg:mx-0">
-                A quiet, end-to-end encrypted digital diary for your thoughts, feelings, and everyday moments you never want to forget.
+                <h1 className="font-serif text-4xl sm:text-6xl leading-[1.08] tracking-tight text-[var(--text)]">
+                  Dearie, how was
+                  <span className="block italic text-[#806E63] dark:text-[#DDBBB7] mt-1">your day?</span>
+                </h1>
+
+                <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-lg mx-auto lg:mx-0">
+                  A quiet, end-to-end encrypted digital diary for your thoughts, feelings, and everyday moments you never want to forget.
+                </p>
+
+                <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                    className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
+                  >
+                    Start your journal
+                  </button>
+                  {!isInstalled && (
+                    <button
+                      type="button"
+                      onClick={handleInstallClick}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                    >
+                      <Icon name="Download" size={15} />
+                      Download dearie
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-xs text-[var(--text-muted)] pt-1">
+                  Free forever · End-to-end encrypted · Syncs across phone &amp; desktop
+                </p>
+              </div>
+
+              <div className="lg:col-span-5">
+                <InteractiveMoodJar
+                  darkMode={darkMode}
+                  entriesCount={entries.length}
+                  onPickMood={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-6">
+            <div className="reveal text-center space-y-2 mb-8">
+              <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Everything inside</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Write a little. Keep what matters.</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              <div className="reveal reveal-delay-1 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-9 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Feather" size={12} /> Write
+                </span>
+                <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">One line on a quiet page, or a whole story.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  A soft, distraction-free editor with bold, italics, headings, lists, quotes, photos, voice typing, and automatic saving as you write.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-2 text-[11px] text-[var(--text-muted)]">
+                  {['Voice-to-Text', 'Photos', 'Rich Text', 'Quotes', 'Tags', 'Autosave'].map((chip) => (
+                    <span key={chip} className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)]">
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="reveal reveal-delay-2 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-7 sm:p-9 space-y-4 flex flex-col justify-between">
+                <div className="space-y-3">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <Icon name="Lock" size={12} /> Only yours
+                  </span>
+                  <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">End-to-end encrypted.</h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                    No feeds, no followers, no one peeking. Locked with your password using AES-256 encryption before anything ever leaves your device.
+                  </p>
+                </div>
+                <p className="text-xs font-serif italic text-[var(--text-muted)] pt-3">
+                  Synced privately. Export anytime.
+                </p>
+              </div>
+
+              <div className="reveal reveal-delay-3 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Palette" size={12} /> Calendar &amp; Pixels
+                </span>
+                <h3 className="font-serif text-2xl text-[var(--text)]">Your whole year, at a glance.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  Explore your month on an interactive calendar or zoom out to Year in Pixels—a glowing pastel mood mosaic of every day you wrote.
+                </p>
+              </div>
+
+              <div className="reveal reveal-delay-4 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <Icon name="Sparkles" size={12} /> Daily reflection
+                </span>
+                <h3 className="font-serif text-2xl text-[var(--text)]">Never stare at a blank page.</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  Gentle daily writing prompts, a random memory card, and 9 luminous pastel moods make building a journaling habit feel calm and effortless.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate('prompts')}
+                    className="text-xs font-medium text-[#806E63] dark:text-[#DDBBB7] hover:underline underline-offset-4"
+                  >
+                    Browse writing prompts →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="max-w-3xl mx-auto px-5 sm:px-8 space-y-6">
+            <div className="reveal text-center space-y-2">
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Questions, answered.</h2>
+              <p className="text-sm text-[var(--text-muted)]">Everything to know before you write your first page.</p>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  q: 'Is dearie free to use?',
+                  a: 'Yes! dearie is completely free, open source, and works right in your browser or installed on your home screen.'
+                },
+                {
+                  q: 'Is my journal really private?',
+                  a: 'Yes. Your entries are encrypted right inside your browser with AES-256-GCM using your password before they are saved locally or synced to the cloud. Not even the developers or our database host can read your diary.'
+                },
+                {
+                  q: 'Can I access my diary on both my phone and computer?',
+                  a: 'Yes! Simply sign in with your username and password on any device. Your encrypted journal syncs automatically while staying private.'
+                },
+                {
+                  q: 'What happens if I forget my password?',
+                  a: 'Because dearie uses true client-side end-to-end encryption and never stores your password, forgotten passwords cannot be reset or recovered. We recommend keeping your password somewhere safe and downloading JSON backups occasionally.'
+                },
+                {
+                  q: 'Can I use dearie offline?',
+                  a: 'Yes! Click "Download dearie" to install it on your phone or laptop—it opens full-screen, caches an encrypted copy locally, and works even without internet.'
+                }
+              ].map((item, idx) => (
+                <details
+                  key={idx}
+                  className={`reveal reveal-delay-${Math.min(idx + 1, 4)} group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4`}
+                >
+                  <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-medium text-[var(--text)]">
+                    <span>{item.q}</span>
+                    <span className="text-[var(--text-muted)] transition-transform group-open:rotate-45 text-lg leading-none">+</span>
+                  </summary>
+                  <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-3">
+                    {item.a}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className="max-w-4xl mx-auto px-5 sm:px-8">
+            <div className="reveal rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-5">
+              <h2 className="font-serif text-3xl sm:text-5xl text-[var(--text)] leading-tight">
+                Start your journal today.
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-md mx-auto">
+                Even one line counts. Open a quiet page and keep your little moments close.
               </p>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
+                  className="px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
                 >
-                  Start your journal
-                </button>
-                {!isInstalled && (
-                  <button
-                    type="button"
-                    onClick={handleInstallClick}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
-                  >
-                    <Icon name="Download" size={15} />
-                    Download dearie
-                  </button>
-                )}
-              </div>
-
-              <p className="text-xs text-[var(--text-muted)] pt-1">
-                Free forever · End-to-end encrypted · Syncs across phone &amp; desktop
-              </p>
-            </div>
-
-            <div className="lg:col-span-5">
-              <InteractiveMoodJar
-                darkMode={darkMode}
-                entriesCount={entries.length}
-                onPickMood={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="max-w-5xl mx-auto px-5 sm:px-8 space-y-6">
-          <div className="reveal text-center space-y-2 mb-8">
-            <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Everything inside</p>
-            <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Write a little. Keep what matters.</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            <div className="reveal reveal-delay-1 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-9 space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                <Icon name="Feather" size={12} /> Write
-              </span>
-              <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">One line on a quiet page, or a whole story.</h3>
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                A soft, distraction-free editor with bold, italics, headings, lists, quotes, photos, voice typing, and automatic saving as you write.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-2 text-[11px] text-[var(--text-muted)]">
-                {['Voice-to-Text', 'Photos', 'Rich Text', 'Quotes', 'Tags', 'Autosave'].map((chip) => (
-                  <span key={chip} className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)]">
-                    {chip}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="reveal reveal-delay-2 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-7 sm:p-9 space-y-4 flex flex-col justify-between">
-              <div className="space-y-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  <Icon name="Lock" size={12} /> Only yours
-                </span>
-                <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">End-to-end encrypted.</h3>
-                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                  No feeds, no followers, no one peeking. Locked with your password using AES-256 encryption before anything ever leaves your device.
-                </p>
-              </div>
-              <p className="text-xs font-serif italic text-[var(--text-muted)] pt-3">
-                Synced privately. Export anytime.
-              </p>
-            </div>
-
-            <div className="reveal reveal-delay-3 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                <Icon name="Palette" size={12} /> Calendar &amp; Pixels
-              </span>
-              <h3 className="font-serif text-2xl text-[var(--text)]">Your whole year, at a glance.</h3>
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                Explore your month on an interactive calendar or zoom out to Year in Pixels—a glowing pastel mood mosaic of every day you wrote.
-              </p>
-            </div>
-
-            <div className="reveal reveal-delay-4 md:col-span-7 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                <Icon name="Sparkles" size={12} /> Daily reflection
-              </span>
-              <h3 className="font-serif text-2xl text-[var(--text)]">Never stare at a blank page.</h3>
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                Gentle daily writing prompts, a random memory card, and 9 luminous pastel moods make building a journaling habit feel calm and effortless.
-              </p>
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => navigate('prompts')}
-                  className="text-xs font-medium text-[#806E63] dark:text-[#DDBBB7] hover:underline underline-offset-4"
-                >
-                  Browse writing prompts →
+                  Start writing
                 </button>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className="max-w-3xl mx-auto px-5 sm:px-8 space-y-6">
-          <div className="reveal text-center space-y-2">
-            <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Questions, answered.</h2>
-            <p className="text-sm text-[var(--text-muted)]">Everything to know before you write your first page.</p>
-          </div>
-
-          <div className="space-y-3">
-            {[
-              {
-                q: 'Is dearie free to use?',
-                a: 'Yes! dearie is completely free, open source, and works right in your browser or installed on your home screen.'
-              },
-              {
-                q: 'Is my journal really private?',
-                a: 'Yes. Your entries are encrypted right inside your browser with AES-256-GCM using your password before they are saved locally or synced to the cloud. Not even the developers or our database host can read your diary.'
-              },
-              {
-                q: 'Can I access my diary on both my phone and computer?',
-                a: 'Yes! Simply sign in with your username and password on any device. Your encrypted journal syncs automatically while staying private.'
-              },
-              {
-                q: 'What happens if I forget my password?',
-                a: 'Because dearie uses true client-side end-to-end encryption and never stores your password, forgotten passwords cannot be reset or recovered. We recommend keeping your password somewhere safe and downloading JSON backups occasionally.'
-              },
-              {
-                q: 'Can I use dearie offline?',
-                a: 'Yes! Click "Download dearie" to install it on your phone or laptop—it opens full-screen, caches an encrypted copy locally, and works even without internet.'
-              }
-            ].map((item, idx) => (
-              <details
-                key={idx}
-                className={`reveal reveal-delay-${Math.min(idx + 1, 4)} group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4`}
-              >
-                <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-medium text-[var(--text)]">
-                  <span>{item.q}</span>
-                  <span className="text-[var(--text-muted)] transition-transform group-open:rotate-45 text-lg leading-none">+</span>
-                </summary>
-                <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-3">
-                  {item.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="max-w-4xl mx-auto px-5 sm:px-8">
-          <div className="reveal rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface-alt)] px-6 py-14 sm:p-16 text-center space-y-5">
-            <h2 className="font-serif text-3xl sm:text-5xl text-[var(--text)] leading-tight">
-              Start your journal today.
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-md mx-auto">
-              Even one line counts. Open a quiet page and keep your little moments close.
-            </p>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => (user ? openNewEntry() : (setAuthMode('signup'), navigate('auth')))}
-                className="px-8 py-3.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition shadow-sm"
-              >
-                Start writing
-              </button>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     );
   };
@@ -534,12 +541,13 @@
         version: 'v1.7',
         badge: 'Latest',
         icon: 'Sparkles',
-        title: 'Glowy Pastel Mood Palette',
-        summary: 'Refreshed all 9 mood colors to be brighter, softer, and softly luminous in both light and dark modes.',
+        title: 'Glowy Pastel Mood Palette & Subtle Grid Backdrop',
+        summary: 'Refreshed all 9 mood colors to be brighter and softly luminous, plus a gentle drifting gridline backdrop on the homepage.',
         changes: [
           'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
           'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
-          'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.'
+          'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.',
+          'Added a smoothly drifting, stationery-inspired subtle gridline background to the homepage.'
         ]
       },
       {
