@@ -1,6 +1,21 @@
 (() => {
   window.Dearie = window.Dearie || {};
 
+  const VOICE_LANGUAGES = [
+    { code: 'en-US', label: 'English (US)' },
+    { code: 'en-GB', label: 'English (UK)' },
+    { code: 'ne-NP', label: 'Nepali' },
+    { code: 'hi-IN', label: 'Hindi' },
+    { code: 'es-ES', label: 'Spanish' },
+    { code: 'fr-FR', label: 'French' },
+    { code: 'de-DE', label: 'German' },
+    { code: 'ja-JP', label: 'Japanese' },
+    { code: 'ko-KR', label: 'Korean' },
+    { code: 'zh-CN', label: 'Chinese' },
+    { code: 'pt-BR', label: 'Portuguese' },
+    { code: 'ar-SA', label: 'Arabic' }
+  ];
+
   const renderDashboard = (ctx) => {
     const {
       Icon,
@@ -249,16 +264,26 @@
       handleEditorPaste,
       handleImageUpload,
       handleAddTag,
+      voiceSupported,
+      isListening,
+      voiceInterim,
+      voiceLang,
+      voiceError,
+      setVoiceError,
+      toggleVoiceRecording,
+      stopVoiceRecording,
+      handleVoiceLangChange,
       navigate
     } = ctx;
 
     const words = countWords(editorContent);
     const activeMood = getMoodObj(editorMood);
+    const hasCurrentLang = VOICE_LANGUAGES.some((l) => l.code === voiceLang);
 
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-6">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => { saveCurrentEntry(); navigate('journal'); }} className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition">
+          <button type="button" onClick={() => { stopVoiceRecording(); saveCurrentEntry(); navigate('journal'); }} className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition">
             <Icon name="ArrowLeft" size={16} /> Back to journal
           </button>
           <div className="flex items-center gap-2">
@@ -295,12 +320,94 @@
                 <Icon name={tool.icon} size={15} />
               </button>
             ))}
-            <label className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition cursor-pointer ml-auto inline-flex items-center gap-1.5 text-xs">
-              <Icon name="Image" size={15} />
-              <span className="hidden sm:inline">Add photo</span>
-              <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-            </label>
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleVoiceRecording}
+                className={`px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 text-xs transition ${
+                  isListening
+                    ? 'bg-[#B56E68] text-white shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)]'
+                }`}
+                title={voiceSupported ? (isListening ? 'Stop voice typing' : 'Speak to write') : 'Voice typing works in Chrome, Safari, or Edge'}
+                aria-pressed={isListening}
+              >
+                <span className="relative inline-flex items-center justify-center">
+                  {isListening && (
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-white/60 opacity-75 animate-ping" />
+                  )}
+                  <Icon name={isListening ? 'MicOff' : 'Mic'} size={14} />
+                </span>
+                <span className="hidden sm:inline">{isListening ? 'Stop' : 'Speak'}</span>
+              </button>
+
+              <label className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition cursor-pointer inline-flex items-center gap-1.5 text-xs">
+                <Icon name="Image" size={15} />
+                <span className="hidden sm:inline">Add photo</span>
+                <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+              </label>
+            </div>
           </div>
+
+          {/* Live Voice-to-Text Listening Bar */}
+          {isListening && (
+            <div className="rounded-2xl border border-[#DDBBB7]/60 bg-[var(--surface-alt)] px-4 py-3 space-y-2 animate-fadeIn">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-medium text-[var(--text)]">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B56E68] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#B56E68]" />
+                  </span>
+                  <span>Listening… speak naturally</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={voiceLang}
+                    onChange={(e) => handleVoiceLangChange(e.target.value)}
+                    aria-label="Speech language"
+                    className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[11px] text-[var(--text)] focus:outline-none"
+                  >
+                    {!hasCurrentLang && <option value={voiceLang}>{voiceLang}</option>}
+                    {VOICE_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>{l.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={stopVoiceRecording}
+                    className="px-3 py-1 rounded-full bg-[var(--text)] text-[var(--bg)] text-[11px] font-medium hover:opacity-90 transition"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+              {voiceInterim && (
+                <p className="text-xs italic text-[var(--text-muted)] leading-relaxed">
+                  “{voiceInterim}…”
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Friendly Microphone / Permission Notice */}
+          {voiceError && (
+            <div className="rounded-2xl border border-[#DDBBB7]/50 bg-[#E8CFCA]/20 dark:bg-[#6E4C47]/20 px-4 py-3 flex items-start justify-between gap-3 text-xs text-[var(--text)] animate-fadeIn">
+              <div className="flex items-start gap-2">
+                <Icon name="MicOff" size={14} className="text-[#9E5B55] dark:text-[#DDBBB7] mt-0.5" />
+                <p className="leading-relaxed text-[var(--text-muted)]">{voiceError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVoiceError('')}
+                className="text-[var(--text-muted)] hover:text-[var(--text)] p-0.5"
+                aria-label="Dismiss notice"
+              >
+                <Icon name="X" size={13} />
+              </button>
+            </div>
+          )}
+
           {editorImages.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {editorImages.map((img) => (
@@ -319,7 +426,7 @@
             suppressContentEditableWarning
             onInput={(e) => { const html = e.currentTarget.innerHTML; setEditorContent(html); scheduleAutosave({ content: html }); }}
             onPaste={handleEditorPaste}
-            data-placeholder={"Dear diary,\nTell me about your day..."}
+            data-placeholder={"Dear diary,\nTell me about your day — or tap Speak to talk it out..."}
             className="dearie-editor min-h-[320px] text-base leading-[1.85] text-[var(--text)] focus:outline-none"
           />
           <div className="pt-6 border-t border-[var(--border)] space-y-3">
