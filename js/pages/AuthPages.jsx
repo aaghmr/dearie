@@ -35,6 +35,9 @@
                   type={showUnlockPassword ? 'text' : 'password'}
                   required
                   autoFocus
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck="false"
                   value={unlockPassword}
                   onChange={(e) => {
                     setUnlockPassword(e.target.value);
@@ -150,6 +153,9 @@
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck="false"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     placeholder="••••••••"
