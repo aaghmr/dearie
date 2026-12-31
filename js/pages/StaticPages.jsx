@@ -12,13 +12,6 @@
           <div className="home-grid-layer" />
         </div>
 
-        {/* Soft ambient pastel aurora behind the hero */}
-        <div className="hero-aurora" aria-hidden="true">
-          <div className="aurora-orb aurora-orb-1" />
-          <div className="aurora-orb aurora-orb-2" />
-          <div className="aurora-orb aurora-orb-3" />
-        </div>
-
         <div className="relative z-10 space-y-20 sm:space-y-28">
           <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -548,13 +541,13 @@
         version: 'v1.7',
         badge: 'Latest',
         icon: 'Sparkles',
-        title: 'Glowy Pastel Mood Palette & Hero Atmosphere',
-        summary: 'Refreshed all 9 mood colors to be brighter and softly luminous, paired with a drifting gridline and ambient pastel aurora on the homepage.',
+        title: 'Glowy Pastel Moods, Gridline & Glowing Pen Cursor',
+        summary: 'Refreshed all 9 mood colors to be brighter and luminous, added a drifting homepage gridline, and introduced an interactive glowing fountain pen cursor.',
         changes: [
           'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
           'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
           'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.',
-          'Added a smoothly drifting subtle gridline background and a soft, slow-breathing ambient pastel aurora behind the homepage hero.'
+          'Added a smoothly drifting subtle gridline backdrop on the homepage and a glowing fountain pen cursor on desktop that softly lights up the page wherever you move it.'
         ]
       },
       {
