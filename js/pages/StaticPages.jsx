@@ -100,11 +100,11 @@
 
             <div className="reveal reveal-delay-3 md:col-span-5 rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 space-y-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-alt)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                <Icon name="Calendar" size={12} /> Calendar
+                <Icon name="Palette" size={12} /> Calendar &amp; Pixels
               </span>
-              <h3 className="font-serif text-2xl text-[var(--text)]">Your month, at a glance.</h3>
+              <h3 className="font-serif text-2xl text-[var(--text)]">Your whole year, at a glance.</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                See every day you wrote highlighted on an interactive calendar and jump back into old memories in one tap.
+                Explore your month on an interactive calendar or zoom out to Year in Pixels—a colorful mood mosaic of every day you wrote.
               </p>
             </div>
 
@@ -359,6 +359,7 @@
           {[
             { icon: 'Feather', title: 'Rich-text Diary Editor', desc: 'Bold, italic, headings, lists, and quotes inside a calm blank page with automatic saving.' },
             { icon: 'Mic', title: 'Voice-to-Text Journaling', desc: 'Speak naturally into your microphone and watch your thoughts transcribe straight onto the page.' },
+            { icon: 'Palette', title: 'Year in Pixels', desc: 'A sleek 12-month mood mosaic turning every day you write into a colorful visual tapestry.' },
             { icon: 'Lock', title: 'Encrypted Cloud Sync', desc: 'Access your diary on both phone and computer—encrypted with AES-256-GCM before it ever leaves your device.' },
             { icon: 'Smile', title: 'Mood Tracking', desc: 'Tag every entry with one of nine gentle moods and see your emotional history at a glance.' },
             { icon: 'Calendar', title: 'Interactive Calendar', desc: 'Monthly overview highlighting every day you wrote, ready to open with a single tap.' },
@@ -435,12 +436,12 @@
       },
       {
         num: '04',
-        title: 'Finding old memories',
+        title: 'Finding old memories & Year in Pixels',
         items: [
           'Open "Journal" to search across titles, entry text, moods, and #tags.',
           'Filter by Mood or Favorites, and sort by Newest, Oldest, or Recently edited.',
-          'Switch between Grid, List, and Calendar views using the toggle icons in the toolbar.',
-          'In Calendar view, highlighted dates indicate days you wrote — tap a date to open that entry or start a new one for that day.'
+          'Switch between Grid, List, Calendar, and Year in Pixels views using the toggle icons in the toolbar.',
+          'In Year in Pixels, every day of the year appears as a soft mood-colored square — click any colored pixel to open that day\'s entry, or tap a mood in the legend to highlight matching days.'
         ]
       },
       {
@@ -488,7 +489,7 @@
           <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">User Manual</p>
           <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">How to use dearie</h1>
           <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
-            A simple guide to every corner of your diary — from your first page to cloud sync, voice typing, backups, and offline use.
+            A simple guide to every corner of your diary — from your first page to Year in Pixels, cloud sync, voice typing, and backups.
           </p>
         </div>
 
@@ -530,8 +531,21 @@
 
     const releases = [
       {
-        version: 'v1.5',
+        version: 'v1.6',
         badge: 'Latest',
+        icon: 'Palette',
+        title: 'Year in Pixels (Visual Mood Mosaic)',
+        summary: 'See your entire year of emotions at a glance in a cozy 12-month color mosaic.',
+        changes: [
+          'Added a new Year in Pixels view inside your Journal (alongside Grid, List, and Calendar) showing every day of the year as a soft mood-colored square.',
+          'Click any colored pixel to jump straight into that day\'s entry (with a quick day picker when you wrote multiple entries on the same day), or click an empty day to start writing.',
+          'Added yearly summary stats (days logged, pages written, and top mood), year switcher arrows, and an interactive mood legend that highlights matching days across the whole year.',
+          'Added a direct "Year in Pixels →" shortcut inside Settings → Your mood history.'
+        ]
+      },
+      {
+        version: 'v1.5',
+        badge: 'Cloud Sync',
         icon: 'Cloud',
         title: 'Encrypted Cloud Sync & Clean Shareable URLs',
         summary: 'Access your private diary seamlessly across your phone and computer, plus shareable page links.',
