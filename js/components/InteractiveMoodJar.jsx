@@ -342,13 +342,16 @@
                   onTouchStart={(e) => startDrag(e, orb.id)}
                   onDoubleClick={() => onPickMood(orb.mood)}
                   title={`${orb.mood.label} — drag to toss`}
-                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/15 shadow-md cursor-grab active:cursor-grabbing will-change-transform"
+                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing will-change-transform"
                   style={{
                     width: `${orb.r * 2}px`,
                     height: `${orb.r * 2}px`,
                     transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`,
-                    backgroundColor: darkMode ? orb.mood.darkColor : orb.mood.color,
-                    color: darkMode ? '#F2F2F2' : '#34312F'
+                    backgroundColor: orb.mood.color,
+                    color: '#2F2B28',
+                    boxShadow: darkMode
+                      ? `0 0 16px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.6)`
+                      : `0 4px 12px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.75)`
                   }}
                 >
                   <Icon name={orb.mood.icon} size={18} />
@@ -364,10 +367,13 @@
               key={m.id}
               type="button"
               onClick={() => spawnMoodOrb(m)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] border border-[var(--border)] bg-[var(--surface-alt)]/70 hover:bg-[var(--surface-alt)] text-[var(--text)] transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] border border-[var(--border)] bg-[var(--surface-alt)]/70 hover:bg-[var(--surface-alt)] text-[var(--text)] transition"
               title={`Drop ${m.label} into jar`}
             >
-              <Icon name={m.icon} size={12} />
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: m.color, boxShadow: `0 0 6px ${m.glow}` }}
+              />
               <span>{m.label}</span>
             </button>
           ))}
