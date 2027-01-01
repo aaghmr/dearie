@@ -8,6 +8,7 @@
     prompts: '/prompts',
     manual: '/manual',
     changelog: '/changelogs',
+    brandkit: '/brandkit',
     auth: '/login',
     dashboard: '/dashboard',
     journal: '/journal',
@@ -27,6 +28,9 @@
     '/manual': 'manual',
     '/changelog': 'changelog',
     '/changelogs': 'changelog',
+    '/brandkit': 'brandkit',
+    '/brand-kit': 'brandkit',
+    '/brand': 'brandkit',
     '/login': 'auth',
     '/signup': 'auth',
     '/auth': 'auth',
@@ -48,6 +52,7 @@
     prompts: 'Writing Prompts — dearie',
     manual: 'User Manual — dearie',
     changelog: 'Changelog — dearie',
+    brandkit: 'Brand Kit — dearie',
     auth: 'Sign In — dearie',
     dashboard: 'Dashboard — dearie',
     journal: 'Your Journal — dearie',
@@ -151,6 +156,7 @@
       renderPrompts,
       renderManual,
       renderChangelog,
+      renderBrandKit,
       renderLegal,
       renderCredits,
       renderUnlock,
@@ -1289,7 +1295,6 @@
         }
       } else {
         el.appendChild(frag);
-        // Move caret cleanly to the end of the inserted phrase
         if (lastNode && sel) {
           const range = document.createRange();
           range.setStartAfter(lastNode);
@@ -1330,7 +1335,6 @@
         return;
       }
 
-      // Clean up any stale instance first
       if (recognitionRef.current) {
         try {
           recognitionRef.current.onstart = null;
@@ -1346,7 +1350,6 @@
       const isAndroid = /Android/i.test(navigator.userAgent || '');
 
       const recognition = new SpeechRecognitionAPI();
-      // Android Chrome duplicates words in continuous mode; single-utterance + seamless fresh restart is rock-solid
       recognition.continuous = !isAndroid;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -1412,7 +1415,6 @@
       recognition.onend = () => {
         if (sessionId !== voiceSessionIdRef.current) return;
 
-        // Flush any unfinalized phrase before restarting or ending so nothing is ever lost
         if (voiceInterimRef.current && insertSpokenTextRef.current) {
           const leftover = voiceInterimRef.current;
           voiceInterimRef.current = '';
@@ -1451,7 +1453,6 @@
       startSpeechSessionRef.current = startSpeechSession;
     }, [startSpeechSession]);
 
-    // Starts synchronously inside the click handler (zero lag, full Safari/iOS compatibility)
     const toggleVoiceRecording = useCallback(() => {
       if (isListening || isVoiceStarting || wantListeningRef.current) {
         stopVoiceRecording(true);
@@ -1581,6 +1582,7 @@
     const ctx = {
       darkMode,
       toggleTheme,
+      showToast,
       user,
       entries,
       filteredEntries,
@@ -1860,14 +1862,7 @@
                 <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
                 <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
                 <button type="button" onClick={() => navigate('changelog')} className="hover:text-[var(--text)]">Changelog</button>
-                <a
-                  href="https://dearie-brandkit.vercel.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[var(--text)]"
-                >
-                  Brand kit
-                </a>
+                <button type="button" onClick={() => navigate('brandkit')} className="hover:text-[var(--text)]">Brand kit</button>
               </div>
             </div>
             <div className="space-y-2.5">
@@ -1903,6 +1898,7 @@
         case 'prompts': return renderPrompts(ctx);
         case 'manual': return renderManual(ctx);
         case 'changelog': return renderChangelog(ctx);
+        case 'brandkit': return renderBrandKit(ctx);
         case 'settings': return renderProtected(renderSettings);
         case 'privacy': return renderLegal('privacy');
         case 'terms': return renderLegal('terms');
