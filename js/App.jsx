@@ -1854,6 +1854,14 @@
                 <button type="button" onClick={() => navigate('prompts')} className="hover:text-[var(--text)]">Writing prompts</button>
                 <button type="button" onClick={() => navigate('manual')} className="hover:text-[var(--text)]">User manual</button>
                 <button type="button" onClick={() => navigate('changelog')} className="hover:text-[var(--text)]">Changelog</button>
+                <a
+                  href="https://dearie-brandkit.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--text)]"
+                >
+                  Brand kit
+                </a>
               </div>
             </div>
             <div className="space-y-2.5">
