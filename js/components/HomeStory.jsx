@@ -45,6 +45,78 @@
     }
   ];
 
+  // Inject homepage storytelling CSS once into <head> so it never re-parses during renders
+  const ensureStoryStyles = () => {
+    if (typeof document === 'undefined' || document.getElementById('dearie-home-story-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'dearie-home-story-styles';
+    style.textContent = `
+      .story-reveal {
+        opacity: 0;
+        transform: translate3d(0, 22px, 0);
+        transition:
+          opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .story-reveal.is-visible {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+      .story-delay-1 { transition-delay: 0.07s; }
+      .story-delay-2 { transition-delay: 0.14s; }
+      .story-delay-3 { transition-delay: 0.21s; }
+      @keyframes storyCaretBlink {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+      .story-caret {
+        animation: storyCaretBlink 1.1s step-end infinite;
+      }
+      @keyframes storyBounceSoft {
+        0%, 100% { transform: translate3d(0, 0, 0); }
+        50% { transform: translate3d(0, 4px, 0); }
+      }
+      .story-scroll-cue {
+        animation: storyBounceSoft 2.4s ease-in-out infinite;
+      }
+      .story-pixel-cell {
+        opacity: 0;
+        transform: scale(0.72);
+        transition:
+          opacity 0.38s ease-out,
+          transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .story-reveal.is-visible .story-pixel-cell {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .story-ambient-layer {
+        position: fixed;
+        inset: 0 0 auto 0;
+        top: 5rem;
+        height: 440px;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0;
+        transition: opacity 0.85s ease;
+        will-change: opacity;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .story-reveal,
+        .story-pixel-cell {
+          opacity: 1 !important;
+          transform: none !important;
+          transition: none !important;
+        }
+        .story-caret,
+        .story-scroll-cue {
+          animation: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  };
+
   const HomeStory = ({ ctx }) => {
     const { Icon, InteractiveMoodJar } = window.Dearie;
     const {
@@ -60,11 +132,16 @@
 
     const rootRef = useRef(null);
     const manifestoRef = useRef(null);
-    const [manifestoProgress, setManifestoProgress] = useState(0);
-    const [activeChapter, setActiveChapter] = useState(0);
+    const manifestoLineRefs = useRef([]);
+    const ambientLayerRefs = useRef([]);
+    const activeChapterRef = useRef(0);
     const [isEncryptedPreview, setIsEncryptedPreview] = useState(true);
 
-    // Bidirectional scroll reveal (animates smoothly scrolling both down and up)
+    useEffect(() => {
+      ensureStoryStyles();
+    }, []);
+
+    // Bidirectional GPU-only scroll reveals (no blur repaints, smooth both down and up)
     useEffect(() => {
       const root = rootRef.current;
       if (!root) return;
@@ -78,24 +155,32 @@
 
       const observer = new IntersectionObserver(
         (items) => {
-          items.forEach((item) => {
+          for (let i = 0; i < items.length; i++) {
+            const item = items[i];
             if (item.isIntersecting) {
               item.target.classList.add('is-visible');
             } else {
               item.target.classList.remove('is-visible');
             }
-          });
+          }
         },
-        { threshold: 0.14, rootMargin: '0px 0px -6% 0px' }
+        { threshold: 0.08, rootMargin: '0px 0px -4% 0px' }
       );
 
       targets.forEach((el) => observer.observe(el));
       return () => observer.disconnect();
     }, []);
 
-    // Scroll-illuminated manifesto & gentle chapter ambient tint
+    // Zero-rerender scroll listener: updates manifesto opacities & chapter glow directly on DOM
     useEffect(() => {
       let rafId = null;
+
+      const applyChapterGlow = (chapterIdx) => {
+        for (let i = 0; i < ambientLayerRefs.current.length; i++) {
+          const el = ambientLayerRefs.current[i];
+          if (el) el.style.opacity = i === chapterIdx ? '1' : '0';
+        }
+      };
 
       const updateOnScroll = () => {
         rafId = null;
@@ -103,26 +188,41 @@
 
         if (manifestoRef.current) {
           const rect = manifestoRef.current.getBoundingClientRect();
-          const start = vh * 0.82;
+          const start = vh * 0.84;
           const end = vh * 0.22;
           const raw = (start - rect.top) / Math.max(1, start - end + rect.height * 0.45);
-          const clamped = Math.max(0, Math.min(1, raw));
-          setManifestoProgress(clamped);
+          const progress = Math.max(0, Math.min(1, raw));
+
+          for (let idx = 0; idx < MANIFESTO_LINES.length; idx++) {
+            const lineEl = manifestoLineRefs.current[idx];
+            if (!lineEl) continue;
+            const segStart = idx * 0.22;
+            const segEnd = segStart + 0.34;
+            const lineP = Math.max(0, Math.min(1, (progress - segStart) / (segEnd - segStart)));
+            lineEl.style.opacity = (0.2 + lineP * 0.8).toFixed(3);
+          }
         }
 
         const docHeight = Math.max(1, document.documentElement.scrollHeight - vh);
         const scrollRatio = Math.max(0, Math.min(1, window.scrollY / docHeight));
-        if (scrollRatio < 0.22) setActiveChapter(0);
-        else if (scrollRatio < 0.46) setActiveChapter(1);
-        else if (scrollRatio < 0.68) setActiveChapter(2);
-        else if (scrollRatio < 0.86) setActiveChapter(3);
-        else setActiveChapter(4);
+        let nextChapter = 0;
+        if (scrollRatio < 0.22) nextChapter = 0;
+        else if (scrollRatio < 0.46) nextChapter = 1;
+        else if (scrollRatio < 0.68) nextChapter = 2;
+        else if (scrollRatio < 0.86) nextChapter = 3;
+        else nextChapter = 4;
+
+        if (nextChapter !== activeChapterRef.current) {
+          activeChapterRef.current = nextChapter;
+          applyChapterGlow(nextChapter);
+        }
       };
 
       const onScroll = () => {
         if (!rafId) rafId = requestAnimationFrame(updateOnScroll);
       };
 
+      applyChapterGlow(0);
       updateOnScroll();
       window.addEventListener('scroll', onScroll, { passive: true });
       window.addEventListener('resize', onScroll, { passive: true });
@@ -136,19 +236,19 @@
     const ambientColors = useMemo(() => {
       if (darkMode) {
         return [
-          'rgba(255, 184, 201, 0.11)', // Hero: warm blush
-          'rgba(167, 243, 208, 0.10)', // Write & Speak: soft mint
-          'rgba(201, 182, 255, 0.12)', // Moods & Pixels: dreamy lavender
-          'rgba(255, 227, 130, 0.09)', // Privacy: soft buttercup
-          'rgba(221, 187, 183, 0.08)'  // Finale: dusty rose
+          'rgba(255, 184, 201, 0.10)',
+          'rgba(167, 243, 208, 0.09)',
+          'rgba(201, 182, 255, 0.10)',
+          'rgba(255, 227, 130, 0.08)',
+          'rgba(221, 187, 183, 0.07)'
         ];
       }
       return [
-        'rgba(255, 184, 201, 0.22)',
-        'rgba(167, 243, 208, 0.20)',
-        'rgba(201, 182, 255, 0.20)',
-        'rgba(255, 227, 130, 0.20)',
-        'rgba(221, 187, 183, 0.18)'
+        'rgba(255, 184, 201, 0.20)',
+        'rgba(167, 243, 208, 0.18)',
+        'rgba(201, 182, 255, 0.18)',
+        'rgba(255, 227, 130, 0.18)',
+        'rgba(221, 187, 183, 0.16)'
       ];
     }, [darkMode]);
 
@@ -168,77 +268,25 @@
 
     return (
       <div ref={rootRef} className="relative pb-16 sm:pb-24 overflow-x-clip">
-        {/* Scoped smooth bidirectional scroll & chapter animations */}
-        <style>{`
-          .story-reveal {
-            opacity: 0;
-            filter: blur(5px);
-            transform: translate3d(0, 26px, 0) scale(0.985);
-            transition:
-              opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1),
-              filter 0.78s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
-            will-change: opacity, filter, transform;
-          }
-          .story-reveal.is-visible {
-            opacity: 1;
-            filter: blur(0);
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-          .story-delay-1 { transition-delay: 0.08s; }
-          .story-delay-2 { transition-delay: 0.16s; }
-          .story-delay-3 { transition-delay: 0.24s; }
-          @keyframes storyCaretBlink {
-            0%, 49% { opacity: 1; }
-            50%, 100% { opacity: 0; }
-          }
-          .story-caret {
-            animation: storyCaretBlink 1.1s step-end infinite;
-          }
-          @keyframes storyBounceSoft {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(4px); }
-          }
-          .story-scroll-cue {
-            animation: storyBounceSoft 2.4s ease-in-out infinite;
-          }
-          .story-pixel-cell {
-            opacity: 0;
-            transform: scale(0.6);
-            transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-          }
-          .story-reveal.is-visible .story-pixel-cell {
-            opacity: 1;
-            transform: scale(1);
-          }
-          @media (prefers-reduced-motion: reduce) {
-            .story-reveal,
-            .story-pixel-cell {
-              opacity: 1 !important;
-              filter: none !important;
-              transform: none !important;
-              transition: none !important;
-            }
-            .story-caret,
-            .story-scroll-cue {
-              animation: none !important;
-            }
-          }
-        `}</style>
-
         {/* Smoothly scrolling subtle gridline background */}
         <div className="home-grid-bg" aria-hidden="true">
           <div className="home-grid-layer" />
         </div>
 
-        {/* Soft chapter-reactive ambient atmosphere (fades cleanly before the footer) */}
-        <div
-          className="pointer-events-none fixed inset-x-0 top-24 h-[460px] z-0 transition-all duration-1000"
-          style={{
-            background: `radial-gradient(ellipse 60% 55% at 50% 40%, ${ambientColors[activeChapter]} 0%, transparent 72%)`
-          }}
-          aria-hidden="true"
-        />
+        {/* Pure GPU opacity-crossfading ambient chapter layers (zero repaints) */}
+        {ambientColors.map((color, idx) => (
+          <div
+            key={idx}
+            ref={(el) => {
+              ambientLayerRefs.current[idx] = el;
+            }}
+            className="story-ambient-layer"
+            style={{
+              background: `radial-gradient(ellipse 60% 55% at 50% 40%, ${color} 0%, transparent 72%)`
+            }}
+            aria-hidden="true"
+          />
+        ))}
 
         <div className="relative z-10">
           {/* ==============================================================
@@ -247,7 +295,7 @@
           <section className="max-w-5xl mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-14 sm:pb-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm text-xs text-[#806E63] dark:text-[#DDBBB7]">
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[#806E63] dark:text-[#DDBBB7]">
                   <Icon name="Sparkles" size={13} />
                   A little space for your everything.
                 </span>
@@ -273,7 +321,7 @@
                     <button
                       type="button"
                       onClick={handleInstallClick}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
                     >
                       <Icon name="Download" size={15} />
                       Download dearie
@@ -316,25 +364,22 @@
             className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-32 text-center"
           >
             <div className="space-y-3 sm:space-y-4">
-              {MANIFESTO_LINES.map((line, idx) => {
-                const segStart = idx * 0.22;
-                const segEnd = segStart + 0.34;
-                const lineP = Math.max(0, Math.min(1, (manifestoProgress - segStart) / (segEnd - segStart)));
-                const opacity = 0.2 + lineP * 0.8;
-                return (
-                  <p
-                    key={idx}
-                    className={`font-serif text-2xl sm:text-4xl lg:text-[2.65rem] leading-[1.22] tracking-tight transition-opacity duration-300 ${
-                      idx === MANIFESTO_LINES.length - 1
-                        ? 'italic text-[#806E63] dark:text-[#DDBBB7]'
-                        : 'text-[var(--text)]'
-                    }`}
-                    style={{ opacity }}
-                  >
-                    {line}
-                  </p>
-                );
-              })}
+              {MANIFESTO_LINES.map((line, idx) => (
+                <p
+                  key={idx}
+                  ref={(el) => {
+                    manifestoLineRefs.current[idx] = el;
+                  }}
+                  className={`font-serif text-2xl sm:text-4xl lg:text-[2.65rem] leading-[1.22] tracking-tight ${
+                    idx === MANIFESTO_LINES.length - 1
+                      ? 'italic text-[#806E63] dark:text-[#DDBBB7]'
+                      : 'text-[var(--text)]'
+                  }`}
+                  style={{ opacity: 0.2 }}
+                >
+                  {line}
+                </p>
+              ))}
             </div>
           </section>
 
@@ -343,7 +388,6 @@
           =============================================================== */}
           <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              {/* Left Copy */}
               <div className="story-reveal lg:col-span-5 space-y-5">
                 <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">
                   01 · Write &amp; Speak
@@ -358,7 +402,7 @@
                   {['Rich text', 'Voice-to-Text', 'Photos', 'Tags', 'Autosave'].map((chip) => (
                     <span
                       key={chip}
-                      className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/80"
+                      className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)]"
                     >
                       {chip}
                     </span>
@@ -366,10 +410,8 @@
                 </div>
               </div>
 
-              {/* Right Live Mini Diary Mockup */}
               <div className="story-reveal story-delay-1 lg:col-span-7">
-                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm p-6 sm:p-8 shadow-sm space-y-5">
-                  {/* Mock Page Header */}
+                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-sm space-y-5">
                   <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]/80">
                     <span className="font-serif italic text-xs text-[var(--text-muted)]">
                       Friday, January 1
@@ -386,7 +428,6 @@
                     </span>
                   </div>
 
-                  {/* Mock Entry Title & Body */}
                   <div className="space-y-3">
                     <h3 className="font-serif text-2xl sm:text-3xl text-[var(--text)]">
                       Slow evening walk
@@ -400,8 +441,7 @@
                     </p>
                   </div>
 
-                  {/* Live Animated Voice-to-Text Preview Bar */}
-                  <div className="rounded-2xl border border-[#FFB8C9]/45 bg-[var(--surface-alt)]/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-[#FFB8C9]/45 bg-[var(--surface-alt)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex items-center gap-[3px] h-4 shrink-0" aria-hidden="true">
                         {[0, 0.16, 0.32, 0.12].map((delay, idx) => (
@@ -431,9 +471,11 @@
           =============================================================== */}
           <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              {/* Left Live Year in Pixels Mosaic */}
               <div className="story-reveal lg:col-span-7 order-2 lg:order-1">
-                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm p-6 sm:p-8 shadow-sm space-y-5">
+                <div
+                  className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-sm space-y-5"
+                  style={{ contain: 'layout style paint' }}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-[10px] uppercase tracking-[0.18em] text-[#806E63] dark:text-[#DDBBB7]">
@@ -448,26 +490,19 @@
                     </span>
                   </div>
 
-                  {/* Staggered Glowy Pixel Grid */}
                   <div className="grid grid-cols-12 gap-1.5 sm:gap-2">
                     {MINI_PIXELS.map((color, idx) => (
                       <div
                         key={idx}
                         className="story-pixel-cell aspect-square rounded-[5px] sm:rounded-[6px]"
                         style={{
-                          transitionDelay: `${(idx % 12) * 32 + Math.floor(idx / 12) * 40}ms`,
-                          backgroundColor: color || (darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(128,110,99,0.10)'),
-                          boxShadow: color
-                            ? darkMode
-                              ? `0 0 10px ${color}80`
-                              : `0 2px 7px ${color}80`
-                            : 'none'
+                          transitionDelay: `${(idx % 12) * 24 + Math.floor(idx / 12) * 28}ms`,
+                          backgroundColor: color || (darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(128,110,99,0.10)')
                         }}
                       />
                     ))}
                   </div>
 
-                  {/* Pastel Emotion Chips */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {[
                       { label: 'Joyful', color: '#FFE382' },
@@ -477,11 +512,11 @@
                     ].map((m) => (
                       <span
                         key={m.label}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)]/80 text-[11px] text-[var(--text-muted)]"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[11px] text-[var(--text-muted)]"
                       >
                         <span
                           className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: m.color, boxShadow: `0 0 6px ${m.color}` }}
+                          style={{ backgroundColor: m.color }}
                         />
                         {m.label}
                       </span>
@@ -490,7 +525,6 @@
                 </div>
               </div>
 
-              {/* Right Copy */}
               <div className="story-reveal story-delay-1 lg:col-span-5 order-1 lg:order-2 space-y-5">
                 <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">
                   02 · Moods &amp; Memories
@@ -526,7 +560,6 @@
           =============================================================== */}
           <section className="max-w-5xl mx-auto px-5 sm:px-8 py-16 sm:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              {/* Left Copy */}
               <div className="story-reveal lg:col-span-5 space-y-5">
                 <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">
                   03 · End-to-End Encrypted
@@ -541,7 +574,7 @@
                   {['AES-256-GCM', 'Zero trackers', 'Cloud sync', 'JSON & PDF export'].map((chip) => (
                     <span
                       key={chip}
-                      className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)]/80"
+                      className="px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)]"
                     >
                       {chip}
                     </span>
@@ -549,9 +582,8 @@
                 </div>
               </div>
 
-              {/* Right Interactive Encryption Morph Card */}
               <div className="story-reveal story-delay-1 lg:col-span-7">
-                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)]/90 backdrop-blur-sm p-6 sm:p-8 shadow-sm space-y-5">
+                <div className="rounded-[2rem] border border-[var(--border)] bg-[var(--surface-alt)] p-6 sm:p-8 shadow-sm space-y-5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text)]">
                       <span className="w-7 h-7 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center">
@@ -570,8 +602,7 @@
                     </button>
                   </div>
 
-                  {/* Smooth Content Morph Box */}
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 min-h-[126px] flex flex-col justify-center transition-all duration-300">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 min-h-[126px] flex flex-col justify-center">
                     {isEncryptedPreview ? (
                       <div className="space-y-2 animate-fadeIn">
                         <p className="text-[11px] uppercase tracking-widest text-[#806E63] dark:text-[#A7F3D0]">
@@ -621,7 +652,7 @@
               {FAQ_ITEMS.map((item, idx) => (
                 <details
                   key={idx}
-                  className="story-reveal group rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm px-5 py-4"
+                  className="story-reveal group rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4"
                 >
                   <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-medium text-[var(--text)]">
                     <span>{item.q}</span>
