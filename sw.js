@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dearie-pwa-v24';
+const CACHE_NAME = 'dearie-pwa-v25';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -16,10 +16,10 @@ const ASSETS_TO_CACHE = [
   '/js/pages/StaticPages.jsx',
   '/js/pages/AuthPages.jsx',
   '/js/pages/JournalPages.jsx',
+  '/js/pages/MoodJarPage.jsx',
   '/js/App.jsx'
 ];
 
-// Install: cache core app shell
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -29,7 +29,6 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate: clean up old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -43,7 +42,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: network first for same-origin app files, bypass external API calls (like Supabase)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
