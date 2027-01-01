@@ -278,12 +278,12 @@ html {
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
-/* Strictly touch-device tap feel (PC mouse/trackpad ignores this completely) */
+/* Strictly touch-device tap feel (excludes Mood Jar charms so dragging never conflicts) */
 @media (hover: none) and (pointer: coarse) {
   * {
     -webkit-tap-highlight-color: transparent;
   }
-  button,
+  button:not(.mood-charm-btn),
   a,
   select,
   summary,
@@ -291,8 +291,13 @@ html {
   [role="button"] {
     touch-action: manipulation;
   }
-  button:active:not(:disabled) {
+  button:active:not(:disabled):not(.mood-charm-btn) {
     transform: scale(0.97);
+  }
+  .mood-charm-btn {
+    touch-action: none !important;
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
 @media print {
