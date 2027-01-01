@@ -186,20 +186,20 @@
             <Icon name="Search" size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search titles, words, moods, or #tags..." className="w-full pl-10 pr-4 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]" />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select value={filterMood} onChange={(e) => setFilterMood(e.target.value)} className="px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <select value={filterMood} onChange={(e) => setFilterMood(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
               <option value="all">All moods</option>
               {MOODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
               <option value="updated">Recently edited</option>
             </select>
-            <button type="button" onClick={() => setFilterFavorites(!filterFavorites)} className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs transition ${filterFavorites ? 'border-[#DDBBB7] bg-[#E8CFCA]/40 text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}>
+            <button type="button" onClick={() => setFilterFavorites(!filterFavorites)} className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border text-xs transition ${filterFavorites ? 'border-[#DDBBB7] bg-[#E8CFCA]/40 text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}>
               <Icon name="Star" size={12} fill={filterFavorites ? '#DDBBB7' : 'none'} /> Favorites
             </button>
-            <div className="flex items-center border border-[var(--border)] rounded-full p-0.5 bg-[var(--bg)]">
+            <div className="flex items-center justify-self-end sm:justify-self-auto border border-[var(--border)] rounded-full p-0.5 bg-[var(--bg)]">
               <button type="button" onClick={() => setViewMode('grid')} className={`p-1.5 rounded-full transition ${viewMode === 'grid' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Grid view" title="Grid view"><Icon name="Grid" size={14} /></button>
               <button type="button" onClick={() => setViewMode('list')} className={`p-1.5 rounded-full transition ${viewMode === 'list' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="List view" title="List view"><Icon name="AlignLeft" size={14} /></button>
               <button type="button" onClick={() => setViewMode('calendar')} className={`p-1.5 rounded-full transition ${viewMode === 'calendar' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Calendar view" title="Calendar view"><Icon name="Calendar" size={14} /></button>
@@ -333,7 +333,7 @@
             </span>
           </div>
           <input type="text" value={editorTitle} onChange={(e) => { setEditorTitle(e.target.value); scheduleAutosave({ title: e.target.value }); }} placeholder="Give this day a title..." className="w-full bg-transparent font-serif text-3xl sm:text-4xl text-[var(--text)] placeholder:text-[var(--text-muted)]/45 focus:outline-none" />
-          <div className="flex flex-wrap items-center gap-1 py-2 border-y border-[var(--border)]/70">
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 py-2 border-y border-[var(--border)]/70 overflow-x-auto no-scrollbar">
             {[
               { icon: 'Bold', cmd: 'bold', label: 'Bold' },
               { icon: 'Italic', cmd: 'italic', label: 'Italic' },
@@ -347,14 +347,14 @@
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleExecCommand(tool.cmd, tool.val || null)}
-                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition shrink-0"
                 title={tool.label}
               >
                 <Icon name={tool.icon} size={15} />
               </button>
             ))}
 
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-1.5 shrink-0 pl-2 sm:pl-0">
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
@@ -480,7 +480,12 @@
               {editorImages.map((img) => (
                 <div key={img.id} className="relative rounded-2xl overflow-hidden border border-[var(--border)] group">
                   <img src={img.src} alt={img.name} className="w-full h-48 object-cover" />
-                  <button type="button" onClick={() => { const next = editorImages.filter((i) => i.id !== img.id); setEditorImages(next); saveCurrentEntry({ images: next }); }} className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition" aria-label="Remove image">
+                  <button
+                    type="button"
+                    onClick={() => { const next = editorImages.filter((i) => i.id !== img.id); setEditorImages(next); saveCurrentEntry({ images: next }); }}
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                    aria-label="Remove image"
+                  >
                     <Icon name="X" size={13} />
                   </button>
                 </div>
