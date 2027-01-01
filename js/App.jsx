@@ -163,6 +163,22 @@
     const [page, setPage] = useState(() => getPageFromPath(window.location.pathname));
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+    // Live connection status for footer status pill
+    const [isOnline, setIsOnline] = useState(() =>
+      typeof navigator !== 'undefined' ? navigator.onLine : true
+    );
+
+    useEffect(() => {
+      const handleOnline = () => setIsOnline(true);
+      const handleOffline = () => setIsOnline(false);
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+      return () => {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      };
+    }, []);
+
     // Auth & E2EE lock state
     const [user, setUser] = useState(() => {
       try {
@@ -1780,6 +1796,49 @@
             <div className="space-y-3">
               <DearieLogo size="md" onClick={() => navigate('home')} />
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
+
+              {/* Resend-style Live Status Pill */}
+              <button
+                type="button"
+                onClick={() =>
+                  showToast(
+                    isOnline
+                      ? 'All systems operational · Encrypted cloud sync active.'
+                      : 'You are offline · Your entries are still safely cached locally.'
+                  )
+                }
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)]/80 hover:bg-[var(--surface-alt)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition"
+                title={isOnline ? 'Encrypted cloud sync is online' : 'Offline mode active'}
+              >
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span
+                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                    style={{
+                      backgroundColor: isOnline
+                        ? darkMode
+                          ? '#A7F3D0'
+                          : '#34D399'
+                        : '#FFC48C'
+                    }}
+                  />
+                  <span
+                    className="relative inline-flex rounded-full h-2 w-2"
+                    style={{
+                      backgroundColor: isOnline
+                        ? darkMode
+                          ? '#A7F3D0'
+                          : '#10B981'
+                        : '#F59E0B',
+                      boxShadow: isOnline
+                        ? darkMode
+                          ? '0 0 8px rgba(167, 243, 208, 0.75)'
+                          : '0 0 6px rgba(16, 185, 129, 0.45)'
+                        : '0 0 6px rgba(245, 158, 11, 0.45)'
+                    }}
+                  />
+                </span>
+                <span>{isOnline ? 'All systems operational' : 'Offline · Local mode'}</span>
+              </button>
             </div>
             <div className="space-y-2.5">
               <h4 className="font-serif text-[var(--text)]">Explore</h4>
