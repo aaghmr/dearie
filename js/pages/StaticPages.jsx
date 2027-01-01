@@ -541,13 +541,13 @@
         version: 'v1.7',
         badge: 'Latest',
         icon: 'Sparkles',
-        title: 'Glowy Pastel Moods, Gridline & Glowing Pen Cursor',
-        summary: 'Refreshed all 9 mood colors to be brighter and luminous, added a drifting homepage gridline, and introduced an interactive glowing fountain pen cursor.',
+        title: 'Glowy Pastel Moods, Gridline & Pen Cursor',
+        summary: 'Refreshed all 9 mood colors to be brighter and luminous, added a drifting homepage gridline, and introduced a zero-latency fountain pen cursor.',
         changes: [
           'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
           'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
           'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.',
-          'Added a smoothly drifting subtle gridline backdrop on the homepage and a glowing fountain pen cursor on desktop that softly lights up the page wherever you move it.'
+          'Added a smoothly drifting subtle gridline backdrop on the homepage, a zero-latency pastel-green/red fountain pen cursor, a Resend-style glowing footer wordmark, live status pill, Brand Kit link, and Credits & Notice page.'
         ]
       },
       {
@@ -795,6 +795,144 @@
     </div>
   );
 
+  const renderCredits = () => {
+    const { Icon } = window.Dearie;
+
+    return (
+      <div className="max-w-3xl mx-auto px-5 sm:px-8 py-16 sm:py-20 space-y-10">
+        <div className="text-center space-y-3">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Legal &amp; Transparency</p>
+          <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)]">Credits &amp; Notice</h1>
+          <p className="text-sm sm:text-base text-[var(--text-muted)] max-w-lg mx-auto">
+            An honest, transparent look at how dearie is built, hosted, protected, and shared.
+          </p>
+        </div>
+
+        <div className="space-y-5">
+          {/* 01. Independent Personal Project */}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)] shrink-0">
+                <Icon name="Feather" size={15} />
+              </span>
+              <div>
+                <p className="text-[11px] font-serif text-[#DDBBB7] tracking-widest">01</p>
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Independent Personal Project</h2>
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              <strong className="text-[var(--text)]">dearie</strong> is an independent personal project created by{' '}
+              <a
+                href="https://github.com/aaghmr"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
+              >
+                aayaam
+              </a>
+              . It is not affiliated with, endorsed by, sponsored by, or connected to any company, organization, or commercial brand.
+            </p>
+          </section>
+
+          {/* 02. Built with Help from Gemini */}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)] shrink-0">
+                <Icon name="Sparkles" size={15} />
+              </span>
+              <div>
+                <p className="text-[11px] font-serif text-[#DDBBB7] tracking-widest">02</p>
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Built with the Help of Gemini</h2>
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              In the spirit of full transparency, <strong className="text-[var(--text)]">dearie</strong> was designed and built with the assistance of <strong className="text-[var(--text)]">Gemini</strong> (Google's AI) as a coding and creative collaborator—helping bring ideas, features, polish, and security improvements to life.
+            </p>
+          </section>
+
+          {/* 03. Open Source & Secure Hosting */}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)] shrink-0">
+                <Icon name="Globe" size={15} />
+              </span>
+              <div>
+                <p className="text-[11px] font-serif text-[#DDBBB7] tracking-widest">03</p>
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Open Source &amp; Hosting</h2>
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              Every file that powers dearie is publicly available on{' '}
+              <a
+                href="https://github.com/aaghmr/dearie"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--text)] underline underline-offset-4 hover:text-[#806E63] dark:hover:text-[#DDBBB7] transition"
+              >
+                GitHub
+              </a>{' '}
+              so anyone can inspect how it works with zero hidden code. The live application is securely hosted and delivered online over HTTPS using <strong className="text-[var(--text)]">Vercel</strong>.
+            </p>
+          </section>
+
+          {/* 04. Security & Safety Measures */}
+          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[var(--surface-alt)] flex items-center justify-center text-[var(--text)] shrink-0">
+                <Icon name="Lock" size={15} />
+              </span>
+              <div>
+                <p className="text-[11px] font-serif text-[#DDBBB7] tracking-widest">04</p>
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Security &amp; Safety Architecture</h2>
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+              Your private writing is protected by multiple layers of client-side and cloud security:
+            </p>
+            <ul className="space-y-2.5 pl-5 text-sm text-[var(--text-muted)] leading-relaxed list-disc">
+              <li>
+                <strong className="text-[var(--text)]">AES-256-GCM End-to-End Encryption:</strong> Entries, titles, moods, tags, and photos are encrypted inside your browser via the native Web Crypto API using a key derived from your password with <strong className="text-[var(--text)]">PBKDF2 (100,000 iterations, SHA-256)</strong> before anything is saved or synced.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">Zero Plaintext Passwords:</strong> Your password is never stored anywhere. Accounts use a random salt, an encrypted verifier, and a domain-separated authentication hash for cloud writes.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">Locked-Down Cloud Sync (Supabase):</strong> Direct database table access is blocked via Row Level Security (RLS), and only scrambled ciphertext is ever stored in the cloud.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">In-Memory Key Protection:</strong> Your encryption key lives only in active browser memory—refreshing the page automatically locks your diary behind the unlock screen.
+              </li>
+              <li>
+                <strong className="text-[var(--text)]">HTML Sanitization &amp; Privacy First:</strong> Rich-text content is sanitized on paste, load, and save to strip unsafe tags or scripts. No email, phone number, ads, or behavioral trackers are used, and Voice-to-Text never records or uploads raw audio files.
+              </li>
+            </ul>
+          </section>
+
+          {/* 05. Fair Use, Inspiration & Anti-Copying Notice */}
+          <section className="rounded-2xl border border-[#DDBBB7]/50 bg-[var(--surface-alt)]/70 p-6 sm:p-7 space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-full bg-[var(--surface)] flex items-center justify-center text-[var(--text)] shrink-0">
+                <Icon name="Heart" size={15} />
+              </span>
+              <div>
+                <p className="text-[11px] font-serif text-[#DDBBB7] tracking-widest">05</p>
+                <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Respect the Project — Don't Copy or Steal</h2>
+              </div>
+            </div>
+            <div className="space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+              <p>
+                Because dearie's files are public on GitHub, you are warmly welcome to <strong className="text-[var(--text)]">explore the code, learn from it, take inspiration</strong>, or <strong className="text-[var(--text)]">contribute</strong> bug fixes and improvements back to the project.
+              </p>
+              <p>
+                However, please <strong className="text-[var(--text)]">do not copy, clone, rebrand, or steal dearie's design, branding, code, or concept</strong> to pass it off as your own app or deploy lookalike copies. A lot of care, thought, and late nights went into building this little space—please respect the work and build something uniquely yours.
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  };
+
   Object.assign(window.Dearie, {
     renderHome,
     renderAbout,
@@ -802,6 +940,7 @@
     renderPrompts,
     renderManual,
     renderChangelog,
-    renderLegal
+    renderLegal,
+    renderCredits
   });
 })();
