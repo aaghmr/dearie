@@ -56,8 +56,8 @@
   ];
 
   const CharmSvg = ({ shape, color, darkMode }) => {
-    const stroke = darkMode ? 'rgba(255,255,255,0.55)' : 'rgba(52,49,47,0.16)';
-    const common = { fill: color, stroke, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' };
+    const stroke = darkMode ? 'rgba(255,255,255,0.62)' : 'rgba(52,49,47,0.16)';
+    const common = { fill: color, stroke, strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round' };
 
     switch (shape) {
       case 'sun':
@@ -162,7 +162,7 @@
               ry="5.5"
               transform="rotate(-22 24 25)"
               fill="none"
-              stroke={darkMode ? 'rgba(255,255,255,0.8)' : 'rgba(52,49,47,0.35)'}
+              stroke={darkMode ? 'rgba(255,255,255,0.82)' : 'rgba(52,49,47,0.35)'}
               strokeWidth="2.4"
             />
             <ellipse cx="19" cy="18" rx="3.4" ry="2" transform="rotate(-28 19 18)" fill="rgba(255,255,255,0.68)" />
@@ -212,7 +212,7 @@
             <path
               d="M24 24C24 21.5 26.5 20.5 28 22C30 24 29 28 25.5 29C20.5 30.5 16.5 26.5 17 21.5C17.8 15 24.5 12 30.5 14.5C35.5 16.5 37.5 22.5 35.5 28"
               fill="none"
-              stroke={darkMode ? 'rgba(255,255,255,0.75)' : 'rgba(52,49,47,0.38)'}
+              stroke={darkMode ? 'rgba(255,255,255,0.78)' : 'rgba(52,49,47,0.38)'}
               strokeWidth="2.4"
               strokeLinecap="round"
             />
@@ -228,7 +228,7 @@
             <path
               d="M10 39L32 17"
               fill="none"
-              stroke={darkMode ? 'rgba(255,255,255,0.75)' : 'rgba(52,49,47,0.32)'}
+              stroke={darkMode ? 'rgba(255,255,255,0.78)' : 'rgba(52,49,47,0.32)'}
               strokeWidth="1.8"
               strokeLinecap="round"
             />
@@ -278,6 +278,7 @@
     const bodiesRef = useRef([]);
     const charmElsRef = useRef({});
     const floatModeRef = useRef(floatMode);
+    const spawnSlotRef = useRef(0);
     const dragRef = useRef({
       id: null,
       offsetX: 0,
@@ -309,7 +310,7 @@
     const syncTransform = (body) => {
       const el = charmElsRef.current[body.id];
       if (!el) return;
-      el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
+      el.style.transform = `translate3d(${(body.x - body.r).toFixed(2)}px, ${(body.y - body.r).toFixed(2)}px, 0) rotate(${body.rot.toFixed(1)}deg)`;
     };
 
     const startLoop = useCallback(() => {
@@ -319,131 +320,204 @@
       let lastTime = performance.now();
 
       const step = (now) => {
-        const dt = Math.min((now - lastTime) / 16.67, 2);
+        const dt = Math.min((now - lastTime) / 16.67, 1.5);
         lastTime = now;
         const { w, h } = getBounds();
         const bodies = bodiesRef.current;
+        const count = bodies.length;
         const isFloat = floatModeRef.current;
-        const gravity = isFloat ? 0 : 0.42;
-        const damping = isFloat ? 0.65 : 0.72;
-        const friction = isFloat ? 0.968 : 0.96;
+        const pad = 8;
 
-        let maxSpeed = 0;
-
-        for (let i = 0; i < bodies.length; i++) {
+        // 1. Integrate forces & velocities
+        for (let i = 0; i < count; i++) {
           const b = bodies[i];
-          if (dragRef.current.id === b.id) {
-            maxSpeed = 999;
-            continue;
-          }
+          b.prevX = b.x;
+          b.prevY = b.y;
+
+          if (dragRef.current.id === b.id) continue;
 
           if (isFloat) {
-            // Soft interior buoyancy: keeps charms drifting slowly INSIDE the jar (20%–82% height), never piled at the ceiling
             const targetY = Math.max(b.r + 18, Math.min(h - b.r - 18, b.floatY * h));
-            b.vy += (targetY - b.y) * 0.0016 * dt;
-            b.vx += Math.sin(now * 0.00065 + b.phase) * 0.012 * dt;
-            b.vy += Math.cos(now * 0.00055 + b.phase * 1.35) * 0.010 * dt;
-            b.vx *= friction;
-            b.vy *= friction;
-            b.vrot *= 0.975;
+            b.vy += (targetY - b.y) * 0.0014 * dt;
+            b.vx += Math.sin(now * 0.0006 + b.phase) * 0.011 * dt;
+            b.vy += Math.cos(now * 0.0005 + b.phase * 1.3) * 0.009 * dt;
+            b.vx *= 0.965;
+            b.vy *= 0.965;
+            b.vrot *= 0.97;
 
-            // Gentle speed cap so float mode always feels slow, calm, and weightless
             const spd = Math.hypot(b.vx, b.vy);
-            if (spd > 1.35) {
-              const s = 1.35 / spd;
+            if (spd > 1.15) {
+              const s = 1.15 / spd;
               b.vx *= s;
               b.vy *= s;
             }
           } else {
-            b.vy += gravity * dt;
-            b.vrot *= 0.985;
+            b.vy += 0.36 * dt;
+            b.vx *= 0.988;
+            b.vy *= 0.994;
+            b.vrot *= 0.95;
+
+            // Clamp velocity so piles can never gain runaway energy
+            if (b.vx > 11) b.vx = 11;
+            else if (b.vx < -11) b.vx = -11;
+            if (b.vy > 12) b.vy = 12;
+            else if (b.vy < -12) b.vy = -12;
           }
 
           b.x += b.vx * dt;
           b.y += b.vy * dt;
           b.rot += b.vrot * dt;
-
-          const pad = 8;
-          if (b.x - b.r < pad) {
-            b.x = pad + b.r;
-            b.vx = Math.abs(b.vx) * damping;
-          } else if (b.x + b.r > w - pad) {
-            b.x = w - pad - b.r;
-            b.vx = -Math.abs(b.vx) * damping;
-          }
-
-          if (b.y - b.r < pad) {
-            b.y = pad + b.r;
-            b.vy = Math.abs(b.vy) * damping;
-          } else if (b.y + b.r > h - pad) {
-            b.y = h - pad - b.r;
-            if (isFloat) {
-              b.vy = -Math.abs(b.vy) * damping;
-            } else {
-              b.vy = -Math.abs(b.vy) * (Math.abs(b.vy) > 1.2 ? 0.45 : 0);
-              b.vx *= friction;
-              b.vrot *= 0.85;
-            }
-          }
-
-          const speed = Math.hypot(b.vx, b.vy) + Math.abs(b.vrot);
-          if (speed > maxSpeed) maxSpeed = speed;
         }
 
-        // Soft charm-to-charm collisions
-        for (let i = 0; i < bodies.length; i++) {
-          for (let j = i + 1; j < bodies.length; j++) {
+        // 2. Multi-pass positional relaxation + wall clamping inside each pass (eliminates supernova jitter)
+        const iterations = isFloat ? 2 : 4;
+        for (let iter = 0; iter < iterations; iter++) {
+          for (let i = 0; i < count; i++) {
             const a = bodies[i];
-            const b = bodies[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const dist = Math.hypot(dx, dy) || 0.001;
-            const minDist = a.r + b.r + 1;
-            if (dist < minDist) {
-              const overlap = (minDist - dist) * 0.5;
-              const nx = dx / dist;
-              const ny = dy / dist;
-              if (dragRef.current.id !== a.id) {
-                a.x -= nx * overlap;
-                a.y -= ny * overlap;
+            const aDragged = dragRef.current.id === a.id;
+
+            for (let j = i + 1; j < count; j++) {
+              const b = bodies[j];
+              const minDist = a.r + b.r + 0.5;
+              const dx = b.x - a.x;
+              if (dx > minDist || dx < -minDist) continue;
+              const dy = b.y - a.y;
+              if (dy > minDist || dy < -minDist) continue;
+
+              const distSq = dx * dx + dy * dy;
+              if (distSq >= minDist * minDist) continue;
+
+              const bDragged = dragRef.current.id === b.id;
+              let nx = 1;
+              let ny = 0;
+              let dist = 0.001;
+              if (distSq > 0.0001) {
+                dist = Math.sqrt(distSq);
+                nx = dx / dist;
+                ny = dy / dist;
+              } else {
+                nx = ((i + j) % 2 === 0 ? 1 : -1) * 0.7;
+                ny = -0.7;
               }
-              if (dragRef.current.id !== b.id) {
-                b.x += nx * overlap;
-                b.y += ny * overlap;
+
+              const overlap = minDist - dist;
+              // Tiny slop prevents resting neighbors from micro-vibrating
+              if (overlap > 0.12) {
+                const corr = overlap * 0.48;
+                if (!aDragged && !bDragged) {
+                  a.x -= nx * corr;
+                  a.y -= ny * corr;
+                  b.x += nx * corr;
+                  b.y += ny * corr;
+                } else if (!aDragged) {
+                  a.x -= nx * overlap;
+                  a.y -= ny * overlap;
+                } else if (!bDragged) {
+                  b.x += nx * overlap;
+                  b.y += ny * overlap;
+                }
               }
-              const rvx = b.vx - a.vx;
-              const rvy = b.vy - a.vy;
-              const velAlongNormal = rvx * nx + rvy * ny;
-              if (velAlongNormal < 0) {
-                const restitution = isFloat ? 0.35 : 0.62;
-                const impulse = -restitution * velAlongNormal;
-                if (dragRef.current.id !== a.id) {
-                  a.vx -= impulse * nx;
-                  a.vy -= impulse * ny;
+
+              // Resolve velocity impulse only on first pass with low/zero bounce when resting
+              if (iter === 0) {
+                const rvx = b.vx - a.vx;
+                const rvy = b.vy - a.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+                if (velAlongNormal < 0) {
+                  const restitution = isFloat
+                    ? 0.2
+                    : Math.abs(velAlongNormal) > 2.2
+                      ? 0.22
+                      : 0;
+                  const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+                  if (!aDragged) {
+                    a.vx -= impulse * nx;
+                    a.vy -= impulse * ny;
+                  }
+                  if (!bDragged) {
+                    b.vx += impulse * nx;
+                    b.vy += impulse * ny;
+                  }
+
+                  // Subtle tangential friction helps stacked piles come to rest cleanly
+                  const tx = -ny;
+                  const ty = nx;
+                  const velTangent = rvx * tx + rvy * ty;
+                  const frictionImp = velTangent * 0.06;
+                  if (!aDragged) {
+                    a.vx += frictionImp * tx;
+                    a.vy += frictionImp * ty;
+                  }
+                  if (!bDragged) {
+                    b.vx -= frictionImp * tx;
+                    b.vy -= frictionImp * ty;
+                  }
                 }
-                if (dragRef.current.id !== b.id) {
-                  b.vx += impulse * nx;
-                  b.vy += impulse * ny;
-                }
-                if (Math.abs(impulse) > 0.15) {
-                  maxSpeed = Math.max(maxSpeed, Math.abs(impulse));
+              }
+            }
+          }
+
+          // Clamp all charms inside jar walls on every iteration
+          for (let i = 0; i < count; i++) {
+            const b = bodies[i];
+            if (b.x - b.r < pad) {
+              b.x = pad + b.r;
+              if (iter === 0 && b.vx < 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.25);
+            } else if (b.x + b.r > w - pad) {
+              b.x = w - pad - b.r;
+              if (iter === 0 && b.vx > 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.25);
+            }
+
+            if (b.y - b.r < pad) {
+              b.y = pad + b.r;
+              if (iter === 0 && b.vy < 0) b.vy = -b.vy * (isFloat ? 0.5 : 0.2);
+            } else if (b.y + b.r > h - pad) {
+              b.y = h - pad - b.r;
+              if (iter === 0) {
+                if (isFloat) {
+                  if (b.vy > 0) b.vy = -b.vy * 0.5;
+                } else {
+                  b.vy = b.vy > 2.2 ? -b.vy * 0.22 : 0;
+                  b.vx *= 0.86;
+                  b.vrot *= 0.8;
                 }
               }
             }
           }
         }
 
-        for (let i = 0; i < bodies.length; i++) {
-          syncTransform(bodies[i]);
+        // 3. Apply micro-sleep damping & sync DOM transforms
+        let maxMotion = 0;
+        for (let i = 0; i < count; i++) {
+          const b = bodies[i];
+          const moved = Math.hypot(b.x - b.prevX, b.y - b.prevY);
+
+          if (!isFloat && dragRef.current.id !== b.id) {
+            const spd = Math.hypot(b.vx, b.vy);
+            if (moved < 0.22 && spd < 0.45) {
+              b.vx *= 0.55;
+              b.vy *= 0.55;
+              b.vrot *= 0.55;
+            }
+            if (moved < 0.05 && spd < 0.06) {
+              b.vx = 0;
+              b.vy = 0;
+              b.vrot = 0;
+            }
+          }
+
+          const motionMetric = dragRef.current.id === b.id ? 999 : moved + Math.abs(b.vrot) * 0.1;
+          if (motionMetric > maxMotion) maxMotion = motionMetric;
+          syncTransform(b);
         }
 
-        if (!isFloat && (bodies.length === 0 || (dragRef.current.id === null && maxSpeed < 0.08))) {
+        if (!isFloat && (count === 0 || (dragRef.current.id === null && maxMotion < 0.09))) {
           settleFramesRef.current += 1;
         } else {
           settleFramesRef.current = 0;
         }
 
-        if (!isFloat && settleFramesRef.current >= 24) {
+        if (!isFloat && settleFramesRef.current >= 18) {
           loopRunningRef.current = false;
           rafRef.current = null;
           return;
@@ -460,24 +534,28 @@
       startLoop();
     }, [startLoop]);
 
-    const spawnCharm = useCallback((emotion, customX = null, customY = 28) => {
+    const spawnCharm = useCallback((emotion, customX = null, customY = 24) => {
       const { w } = getBounds();
-      const r = 18 + Math.floor(Math.random() * 4); // 18–21px radius so 65 charms fill the jar naturally
+      const r = 16 + Math.floor(Math.random() * 3); // 16–18px radius (32–36px charms) so 65 fill cleanly
+      const slot = spawnSlotRef.current++ % 5;
+      const spreadX = r + 22 + ((slot + 0.5) / 5) * Math.max(40, w - r * 2 - 44) + (Math.random() - 0.5) * 16;
       const x =
         customX !== null
           ? Math.max(r + 10, Math.min(w - r - 10, customX))
-          : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
+          : Math.max(r + 10, Math.min(w - r - 10, spreadX));
       const isFloat = floatModeRef.current;
       const body = {
         id: `${emotion.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         emotion,
         x,
-        y: isFloat ? 46 : customY,
-        vx: (Math.random() - 0.5) * (isFloat ? 1.1 : 3.6),
-        vy: isFloat ? 0.55 : 1.5,
+        y: isFloat ? 44 : customY,
+        prevX: x,
+        prevY: isFloat ? 44 : customY,
+        vx: (Math.random() - 0.5) * (isFloat ? 0.9 : 2.2),
+        vy: isFloat ? 0.45 : 1.2,
         r,
-        rot: (Math.random() - 0.5) * 26,
-        vrot: (Math.random() - 0.5) * (isFloat ? 0.8 : 2.2),
+        rot: (Math.random() - 0.5) * 24,
+        vrot: (Math.random() - 0.5) * (isFloat ? 0.6 : 1.6),
         phase: Math.random() * Math.PI * 2,
         floatY: 0.22 + Math.random() * 0.60
       };
@@ -514,9 +592,9 @@
     const shakeJar = () => {
       const isFloat = floatModeRef.current;
       bodiesRef.current.forEach((b) => {
-        b.vx += (Math.random() - 0.5) * (isFloat ? 3 : 16);
-        b.vy += isFloat ? (Math.random() - 0.5) * 3 : -(8 + Math.random() * 7);
-        b.vrot += (Math.random() - 0.5) * (isFloat ? 3 : 12);
+        b.vx += (Math.random() - 0.5) * (isFloat ? 2.4 : 10);
+        b.vy += isFloat ? (Math.random() - 0.5) * 2.4 : -(5.5 + Math.random() * 5.5);
+        b.vrot += (Math.random() - 0.5) * (isFloat ? 2 : 8);
       });
       wakeLoop();
     };
@@ -535,12 +613,11 @@
         if (next) {
           const total = Math.max(1, bodiesRef.current.length);
           bodiesRef.current.forEach((b, idx) => {
-            // Distribute target float heights smoothly across the interior of the jar
             b.floatY = 0.22 + ((idx + 0.5) / total) * 0.58 + (Math.random() - 0.5) * 0.08;
             b.floatY = Math.max(0.20, Math.min(0.82, b.floatY));
-            b.vx = (Math.random() - 0.5) * 0.8;
-            b.vy = -0.35 - Math.random() * 0.45;
-            b.vrot = (Math.random() - 0.5) * 0.6;
+            b.vx = (Math.random() - 0.5) * 0.7;
+            b.vy = -0.3 - Math.random() * 0.4;
+            b.vrot = (Math.random() - 0.5) * 0.5;
           });
         }
         wakeLoop();
@@ -564,12 +641,12 @@
           : [EMOTION_MAP.joyful, EMOTION_MAP.peaceful, EMOTION_MAP.grateful, EMOTION_MAP.cozy];
 
       const timers = initialEmotions.map((em, i) =>
-        setTimeout(() => spawnCharm(em, 65 + (i % 6) * 42, 30), Math.min(i * 45, 900))
+        setTimeout(() => spawnCharm(em, 56 + (i % 6) * 42, 26), Math.min(i * 35, 750))
       );
 
       const readyTimer = setTimeout(() => {
         hydratedRef.current = true;
-      }, Math.min(initialEmotions.length * 45, 900) + 120);
+      }, Math.min(initialEmotions.length * 35, 750) + 120);
 
       const handleResize = () => wakeLoop();
       window.addEventListener('resize', handleResize);
@@ -672,15 +749,14 @@
 
       const body = bodiesRef.current.find((b) => b.id === activeId);
       if (body) {
-        const limit = floatModeRef.current ? 3.5 : 15;
-        body.vx = Math.max(-limit, Math.min(limit, vx * (floatModeRef.current ? 0.35 : 1.15)));
-        body.vy = Math.max(-limit, Math.min(limit, vy * (floatModeRef.current ? 0.35 : 1.15)));
-        body.vrot = body.vx * 0.35;
+        const limit = floatModeRef.current ? 3 : 10;
+        body.vx = Math.max(-limit, Math.min(limit, vx * (floatModeRef.current ? 0.3 : 0.85)));
+        body.vy = Math.max(-limit, Math.min(limit, vy * (floatModeRef.current ? 0.3 : 0.85)));
+        body.vrot = body.vx * 0.3;
       }
       wakeLoop();
     };
 
-    // Emotional balance & dominant emotion calculation
     const stats = useMemo(() => {
       const total = charms.length;
       if (total === 0) {
@@ -752,7 +828,6 @@
 
     return (
       <div className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-16 space-y-10 select-none">
-        {/* Scoped sparkle pop keyframe */}
         <style>{`
           @keyframes moodPopRing {
             0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
@@ -839,7 +914,6 @@
 
               {/* Glass Jar Vessel */}
               <div className="relative z-10 flex flex-col items-center pt-1">
-                {/* Jar Lid Silhouette */}
                 {jarStyle === 'terrarium' ? (
                   <div className="w-20 h-5 rounded-t-lg border border-b-0 border-[#C9A88A]/60 bg-[#D7B99D]/80 dark:bg-[#7A5E48] z-10 shadow-inner" />
                 ) : jarStyle === 'apothecary' ? (
@@ -877,7 +951,6 @@
                       : 'inset 0 12px 32px rgba(128,110,99,0.08), inset 0 -12px 28px rgba(255,255,255,0.85)'
                   }}
                 >
-                  {/* Glass Sheen */}
                   <div
                     className="jar-glass-sheen pointer-events-none absolute inset-0"
                     style={{
@@ -890,7 +963,6 @@
                     style={{ backgroundColor: darkMode ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.92)' }}
                   />
 
-                  {/* Empty State Hint */}
                   {charms.length === 0 && (
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-8 gap-1.5 opacity-60">
                       <Icon name="Sparkles" size={20} className="text-[var(--text-muted)]" />
@@ -899,7 +971,6 @@
                     </div>
                   )}
 
-                  {/* Pop-Out Sparkle Bursts */}
                   {pops.map((pop) => (
                     <div key={pop.id} className="pointer-events-none absolute inset-0">
                       <span
@@ -929,7 +1000,7 @@
                     </div>
                   ))}
 
-                  {/* Physics Emotion Charms */}
+                  {/* Zero-filter GPU-accelerated Emotion Charms */}
                   {charms.map((c) => {
                     const body = bodiesRef.current.find((b) => b.id === c.id);
                     const initX = body ? body.x - c.r : 0;
@@ -947,12 +1018,11 @@
                         onMouseDown={(e) => startDrag(e, c.id)}
                         onTouchStart={(e) => startDrag(e, c.id)}
                         title={`${c.emotion.label} — tap to pop · drag to toss`}
-                        className="absolute top-0 left-0 flex items-center justify-center cursor-grab active:cursor-grabbing will-change-transform touch-none focus:outline-none"
+                        className="absolute top-0 left-0 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none focus:outline-none"
                         style={{
                           width: `${c.r * 2}px`,
                           height: `${c.r * 2}px`,
-                          transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`,
-                          filter: `drop-shadow(0 0 ${darkMode ? '9px' : '5px'} ${c.emotion.glow})`
+                          transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`
                         }}
                       >
                         <CharmSvg shape={resolvedShape} color={c.emotion.color} darkMode={darkMode} />
@@ -1005,7 +1075,6 @@
 
           {/* Right: Emotion Picker & Emotional Balance Card */}
           <div className="lg:col-span-6 space-y-6">
-            {/* Emotion Palette Card */}
             <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1014,7 +1083,6 @@
                 </div>
               </div>
 
-              {/* 3 Spectrum Filter Tabs */}
               <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70">
                 {GROUP_TABS.map((tab) => {
                   const active = activeGroup === tab.id;
@@ -1039,7 +1107,6 @@
                 })}
               </div>
 
-              {/* 6 Emotion Buttons for Selected Tab */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {visibleEmotions.map((em) => {
                   const previewShape = shapeMode === 'mixed' ? em.shape : shapeMode;
@@ -1050,10 +1117,7 @@
                       onClick={() => spawnCharm(em)}
                       className="group flex items-center gap-2.5 p-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 hover:bg-[var(--surface-alt)] hover:border-[#DDBBB7]/70 transition text-left"
                     >
-                      <span
-                        className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                        style={{ filter: `drop-shadow(0 0 6px ${em.glow})` }}
-                      >
+                      <span className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:scale-110">
                         <CharmSvg shape={previewShape} color={em.color} darkMode={darkMode} />
                       </span>
                       <span className="text-xs font-medium text-[var(--text)] truncate">{em.label}</span>
@@ -1067,7 +1131,6 @@
               </p>
             </div>
 
-            {/* Emotional Balance & Reflection Card */}
             <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif text-xl text-[var(--text)]">Emotional balance</h2>
@@ -1085,7 +1148,6 @@
                 )}
               </div>
 
-              {/* 3-Segment Pastel Progress Bar */}
               <div className="h-3 w-full rounded-full overflow-hidden bg-[var(--surface-alt)] flex border border-[var(--border)]/60">
                 {stats.brightPct > 0 && (
                   <div
