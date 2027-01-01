@@ -5,6 +5,7 @@
     home: '/',
     about: '/about',
     features: '/features',
+    moodjar: '/moodjar',
     prompts: '/prompts',
     manual: '/manual',
     changelog: '/changelogs',
@@ -24,6 +25,8 @@
     '/index.html': 'home',
     '/about': 'about',
     '/features': 'features',
+    '/moodjar': 'moodjar',
+    '/mood-jar': 'moodjar',
     '/prompts': 'prompts',
     '/manual': 'manual',
     '/changelog': 'changelog',
@@ -49,6 +52,7 @@
     home: 'dearie — A little space for your everything',
     about: 'About — dearie',
     features: 'Features — dearie',
+    moodjar: 'Mood Jar — dearie',
     prompts: 'Writing Prompts — dearie',
     manual: 'User Manual — dearie',
     changelog: 'Changelog — dearie',
@@ -68,7 +72,6 @@
     return PATH_TO_PAGE[clean] || 'home';
   };
 
-  // Normalize browser language codes (e.g., "en" -> "en-US") for sharper speech accuracy
   const normalizeVoiceLang = (lang) => {
     if (!lang) return 'en-US';
     const lower = lang.toLowerCase();
@@ -86,7 +89,6 @@
     return lang;
   };
 
-  // Apply natural spoken punctuation & capitalization for English dictation
   const formatSpokenText = (rawText, lang, existingText) => {
     let text = (rawText || '').replace(/\s+/g, ' ').trim();
     if (!text) return '';
@@ -110,7 +112,6 @@
         .replace(/\bi'd\b/gi, "I'd");
     }
 
-    // Capitalize after sentence-ending punctuation inside the phrase
     text = text.replace(/([.!?]\s+|\n+)([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
 
     const trimmedExisting = (existingText || '').trimEnd();
@@ -159,6 +160,7 @@
       renderBrandKit,
       renderLegal,
       renderCredits,
+      renderMoodJar,
       renderUnlock,
       renderAuth,
       renderDashboard,
@@ -167,7 +169,6 @@
       renderSettings
     } = window.Dearie;
 
-    // Theme & navigation state (initialized from current URL)
     const [darkMode, setDarkMode] = useState(() => {
       try { return localStorage.getItem(STORAGE_KEYS.THEME) !== 'light'; } catch { return true; }
     });
@@ -175,7 +176,6 @@
     const [page, setPage] = useState(() => getPageFromPath(window.location.pathname));
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-    // Live connection status for footer status pill
     const [isOnline, setIsOnline] = useState(() =>
       typeof navigator !== 'undefined' ? navigator.onLine : true
     );
@@ -191,7 +191,6 @@
       };
     }, []);
 
-    // Auth & E2EE lock state
     const [user, setUser] = useState(() => {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
@@ -208,7 +207,6 @@
     const [unlockError, setUnlockError] = useState('');
     const [pendingPrompt, setPendingPrompt] = useState('');
 
-    // Journal entries & editor state
     const [entries, setEntries] = useState([]);
     const [activeEntryId, setActiveEntryId] = useState(null);
 
@@ -223,7 +221,6 @@
     const editorRef = useRef(null);
     const saveTimerRef = useRef(null);
 
-    // Upgraded Voice-to-Text (Speech Recognition) state & refs
     const voiceSupported = useMemo(
       () => typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition),
       []
@@ -250,19 +247,16 @@
     const insertSpokenTextRef = useRef(null);
     const startSpeechSessionRef = useRef(null);
 
-    // Journal filter & view state
     const [searchQuery, setSearchQuery] = useState('');
     const [filterMood, setFilterMood] = useState('all');
     const [filterFavorites, setFilterFavorites] = useState(false);
     const [sortBy, setSortBy] = useState('newest');
     const [viewMode, setViewMode] = useState('grid');
 
-    // UI feedback state
     const [promptIndex, setPromptIndex] = useState(() => Math.floor(Math.random() * WRITING_PROMPTS.length));
     const [toast, setToast] = useState(null);
     const [confirmState, setConfirmState] = useState({ isOpen: false });
 
-    // Auth & Settings form state
     const [authMode, setAuthMode] = useState(() => {
       const clean = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
       return clean === '/signup' ? 'signup' : 'login';
@@ -282,7 +276,6 @@
       setSettingsUsernameMsg('');
     }, [user?.username, user?.email]);
 
-    // Stop speech recognition cleanly (flushes any remaining spoken words so nothing is lost)
     const stopVoiceRecording = useCallback((flushPending = true) => {
       wantListeningRef.current = false;
       voiceSessionIdRef.current += 1;
@@ -330,12 +323,10 @@
       };
     }, [stopVoiceRecording]);
 
-    // Keep browser tab title synced with the active page
     useEffect(() => {
       document.title = PAGE_TITLES[page] || 'dearie';
     }, [page]);
 
-    // Support browser Back & Forward buttons
     useEffect(() => {
       const handlePopState = () => {
         const nextPage = getPageFromPath(window.location.pathname);
@@ -354,7 +345,6 @@
       return () => window.removeEventListener('popstate', handlePopState);
     }, [stopVoiceRecording]);
 
-    // If someone refreshes directly on /editor without an active entry, return to /journal safely
     useEffect(() => {
       if (page === 'editor' && user && !isLocked && entriesReady && !activeEntryId) {
         setPage('journal');
@@ -364,7 +354,6 @@
       }
     }, [page, user, isLocked, entriesReady, activeEntryId]);
 
-    // Helper: save user record into localStorage cache for offline access
     const upsertLocalUser = (record) => {
       try {
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
@@ -381,7 +370,6 @@
       } catch {}
     };
 
-    // Live username availability check (Cloud + Local fallback)
     const checkUsernameLocal = useCallback((cleaned, exclude) => {
       try {
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
@@ -475,7 +463,6 @@
       };
     }, [settingsUsername, user, Cloud, checkUsernameLocal]);
 
-    // PWA install handling
     const [installPromptEvent, setInstallPromptEvent] = useState(null);
     const [isInstalled, setIsInstalled] = useState(() => {
       try {
@@ -524,7 +511,6 @@
       }
     };
 
-    // Theme persistence & synchronized transition
     useEffect(() => {
       try { localStorage.setItem(STORAGE_KEYS.THEME, darkMode ? 'dark' : 'light'); } catch {}
     }, [darkMode]);
@@ -538,7 +524,6 @@
       }, 320);
     }, []);
 
-    // Subtle scroll-reveal observer for homepage
     useEffect(() => {
       if (page !== 'home') return;
       const els = document.querySelectorAll('.reveal');
@@ -562,7 +547,6 @@
       return () => observer.disconnect();
     }, [page]);
 
-    // Load & decrypt entries for active user
     useEffect(() => {
       let cancelled = false;
       const loadUserEntries = async () => {
@@ -640,7 +624,6 @@
       return () => { cancelled = true; };
     }, [user, Cloud]);
 
-    // Save entries locally AND sync encrypted copy to Supabase cloud
     const persistEntries = useCallback((updated) => {
       if (!user || isLocked) return;
       setEntries(updated);
@@ -719,7 +702,6 @@
         });
     }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
-    // Auth handlers (Cloud-synced with automatic local migration & offline fallback)
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
       setAuthMessage('');
@@ -787,7 +769,6 @@
           return;
         }
 
-        // LOGIN FLOW
         if (cloudEnabled) {
           const cloudRes = await Cloud.getAccount(username);
           if (cloudRes.ok) {
@@ -825,7 +806,6 @@
           }
         }
 
-        // Fallback to localStorage (offline OR migrating an older local-only account up to cloud)
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const found = users.find((u) => (u.username || u.email || '').toLowerCase() === username);
         if (!found) {
@@ -859,7 +839,6 @@
         encryptionKeyRef.current = derivedKey;
         authHashRef.current = authHash;
 
-        // If cloud is enabled and this was a pre-existing local account, seamlessly sync it to Supabase!
         if (cloudEnabled) {
           const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${resolvedUsername}`;
           let rawEntries = localStorage.getItem(storageKey);
@@ -1137,7 +1116,6 @@
       });
     };
 
-    // Entry CRUD
     const openEntry = (entry) => {
       stopVoiceRecording(false);
       setVoiceError('');
@@ -1162,7 +1140,7 @@
       }, 0);
     };
 
-    const openNewEntry = (promptTitle = '', customDate = null) => {
+    const openNewEntry = (promptTitle = '', customDate = null, initialMood = 'peaceful') => {
       if (!user) {
         if (promptTitle) setPendingPrompt(promptTitle);
         showToast(promptTitle ? 'Sign in to start writing this prompt.' : 'Sign in to start writing.');
@@ -1181,7 +1159,7 @@
         id: generateId(),
         title: promptTitle || '',
         content: '',
-        mood: 'peaceful',
+        mood: initialMood || 'peaceful',
         tags: [],
         favorite: false,
         images: [],
@@ -1234,14 +1212,12 @@
       saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
     }, [saveCurrentEntry]);
 
-    // Insert finalized speech cleanly into the editor (with newline, punctuation, and Undo support)
     const insertSpokenText = useCallback((rawText) => {
       const el = editorRef.current;
       if (!el) return;
       const cleanedRaw = (rawText || '').trim();
       if (!cleanedRaw) return;
 
-      // Guard against Android Chrome emitting the exact same final chunk twice in a row
       const now = Date.now();
       const normKey = cleanedRaw.toLowerCase();
       if (
@@ -1256,11 +1232,9 @@
       const formatted = formatSpokenText(cleanedRaw, voiceLang, existingText);
       if (!formatted) return;
 
-      // Save snapshot for 1-tap "Undo last"
       lastVoiceSnapshotRef.current = el.innerHTML;
       setCanUndoVoice(true);
 
-      // Build clean DOM fragment (converts \n into <br> so paragraphs work properly in contentEditable)
       const frag = document.createDocumentFragment();
       const parts = formatted.split('\n');
       let lastNode = null;
@@ -1325,7 +1299,6 @@
       showToast('Removed last spoken phrase.');
     }, [scheduleAutosave]);
 
-    // Fast, mobile-safe SpeechRecognition session launcher (creates a fresh instance on every restart)
     const startSpeechSession = useCallback((langToUse) => {
       const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognitionAPI) {
@@ -1578,7 +1551,6 @@
 
     const handleExportPDF = () => window.print();
 
-    // Shared context object passed to page renderers
     const ctx = {
       darkMode,
       toggleTheme,
@@ -1691,6 +1663,7 @@
               { id: 'home', label: 'Home' },
               { id: 'about', label: 'About' },
               { id: 'features', label: 'Features' },
+              { id: 'moodjar', label: 'Mood Jar' },
               { id: 'prompts', label: 'Prompts' },
               { id: 'manual', label: 'Manual' },
               ...(user
@@ -1769,6 +1742,7 @@
             <button type="button" onClick={() => navigate('home')} className="block w-full text-left py-1.5">Home</button>
             <button type="button" onClick={() => navigate('about')} className="block w-full text-left py-1.5">About</button>
             <button type="button" onClick={() => navigate('features')} className="block w-full text-left py-1.5">Features</button>
+            <button type="button" onClick={() => navigate('moodjar')} className="block w-full text-left py-1.5">Mood Jar</button>
             <button type="button" onClick={() => navigate('prompts')} className="block w-full text-left py-1.5">Prompts</button>
             <button type="button" onClick={() => navigate('manual')} className="block w-full text-left py-1.5">Manual</button>
             {user ? (
@@ -1805,7 +1779,6 @@
               <DearieLogo size="md" onClick={() => navigate('home')} />
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
 
-              {/* Resend-style Live Status Pill */}
               <button
                 type="button"
                 onClick={() =>
@@ -1853,6 +1826,7 @@
               <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
                 <button type="button" onClick={() => navigate('about')} className="hover:text-[var(--text)]">About</button>
                 <button type="button" onClick={() => navigate('features')} className="hover:text-[var(--text)]">Features</button>
+                <button type="button" onClick={() => navigate('moodjar')} className="hover:text-[var(--text)]">Mood Jar</button>
                 <button type="button" onClick={() => navigate(user ? 'journal' : 'auth')} className="hover:text-[var(--text)]">Journal</button>
               </div>
             </div>
@@ -1891,6 +1865,7 @@
       switch (page) {
         case 'about': return renderAbout();
         case 'features': return renderFeatures();
+        case 'moodjar': return renderMoodJar ? renderMoodJar(ctx) : renderHome(ctx);
         case 'auth': return renderAuth(ctx);
         case 'dashboard': return renderProtected(renderDashboard);
         case 'journal': return renderProtected(renderJournal);
@@ -1933,7 +1908,6 @@
             </button>
           ))}
 
-          {/* Center Write Pill */}
           <div className="flex justify-center">
             <button
               type="button"
@@ -1946,7 +1920,7 @@
           </div>
 
           {[
-            { id: 'prompts', label: 'Prompts', icon: 'Sparkles' },
+            { id: 'moodjar', label: 'Mood Jar', icon: 'Sparkles' },
             { id: 'settings', label: 'Settings', icon: 'Settings' }
           ].map((item) => (
             <button
