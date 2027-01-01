@@ -62,7 +62,7 @@
     switch (shape) {
       case 'sun':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 4L27.8 11.2L35.8 9.2L34.8 17.4L42.4 20.6L37.4 27L40.8 34.4L32.8 35.6L30.8 43.4L24 39L17.2 43.4L15.2 35.6L7.2 34.4L10.6 27L5.6 20.6L13.2 17.4L12.2 9.2L20.2 11.2L24 4Z"
               {...common}
@@ -72,7 +72,7 @@
         );
       case 'heart':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 41C24 41 6 30.2 6 17.5C6 11.4 10.6 7 16.2 7C19.8 7 22.6 8.9 24 11.6C25.4 8.9 28.2 7 31.8 7C37.4 7 42 11.4 42 17.5C42 30.2 24 41 24 41Z"
               {...common}
@@ -82,7 +82,7 @@
         );
       case 'flower':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <circle cx="24" cy="13" r="8" {...common} />
             <circle cx="34.5" cy="20.6" r="8" {...common} />
             <circle cx="30.5" cy="33" r="8" {...common} />
@@ -93,7 +93,7 @@
         );
       case 'star':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 5.5L29.4 16.6L41.6 18.4L32.8 27L34.9 39.2L24 33.4L13.1 39.2L15.2 27L6.4 18.4L18.6 16.6L24 5.5Z"
               {...common}
@@ -103,7 +103,7 @@
         );
       case 'crown':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M8 35L6 16L16.5 23L24 11L31.5 23L42 16L40 35C40 36.7 38.7 38 37 38H11C9.3 38 8 36.7 8 35Z"
               {...common}
@@ -113,7 +113,7 @@
         );
       case 'sparkle':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 4C25.8 15.5 32.5 22.2 44 24C32.5 25.8 25.8 32.5 24 44C22.2 32.5 15.5 25.8 4 24C15.5 22.2 22.2 15.5 24 4Z"
               {...common}
@@ -123,7 +123,7 @@
         );
       case 'cloud':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M14 36H35.5C39.6 36 43 32.8 43 28.8C43 25.1 40.1 22.1 36.4 21.8C35.2 15.6 29.8 11 23.2 11C17.2 11 12.2 15.1 10.7 20.6C7.4 21.5 5 24.5 5 28.1C5 32.5 9 36 14 36Z"
               {...common}
@@ -133,7 +133,7 @@
         );
       case 'clover':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <circle cx="24" cy="14.5" r="8.5" {...common} />
             <circle cx="33.5" cy="24" r="8.5" {...common} />
             <circle cx="24" cy="33.5" r="8.5" {...common} />
@@ -143,7 +143,7 @@
         );
       case 'butterfly':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 22C21 12 10 9 7.5 16.5C5.5 22.5 12 26 17 25.5C11 27.5 9 35 14.5 38.5C19 41.2 23 36 24 30.5C25 36 29 41.2 33.5 38.5C39 35 37 27.5 31 25.5C36 26 42.5 22.5 40.5 16.5C38 9 27 12 24 22Z"
               {...common}
@@ -153,7 +153,7 @@
         );
       case 'planet':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <circle cx="24" cy="24" r="14" {...common} />
             <ellipse
               cx="24"
@@ -170,14 +170,14 @@
         );
       case 'diamond':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path d="M24 5L40 24L24 43L8 24L24 5Z" {...common} />
             <path d="M24 11L30 22H18L24 11Z" fill="rgba(255,255,255,0.5)" />
           </svg>
         );
       case 'moon':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M35.5 31.8C27.2 31.8 20.5 25.1 20.5 16.8C20.5 13 21.9 9.5 24.3 6.8C15.5 7.5 8.5 14.9 8.5 24C8.5 33.5 16.2 41.2 25.7 41.2C32.4 41.2 38.2 37.3 41 31.6C39.3 31.7 37.4 31.8 35.5 31.8Z"
               {...common}
@@ -187,7 +187,7 @@
         );
       case 'drop':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M24 5.5C24 5.5 10 20.8 10 29.5C10 37.2 16.3 42.5 24 42.5C31.7 42.5 38 37.2 38 29.5C38 20.8 24 5.5 24 5.5Z"
               {...common}
@@ -197,17 +197,14 @@
         );
       case 'bolt':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-            <path
-              d="M28 5L11 26H23L19 43L37 21H25L28 5Z"
-              {...common}
-            />
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
+            <path d="M28 5L11 26H23L19 43L37 21H25L28 5Z" {...common} />
             <circle cx="22" cy="18" r="2" fill="rgba(255,255,255,0.62)" />
           </svg>
         );
       case 'spiral':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <circle cx="24" cy="24" r="19" {...common} />
             <path
               d="M24 24C24 21.5 26.5 20.5 28 22C30 24 29 28 25.5 29C20.5 30.5 16.5 26.5 17 21.5C17.8 15 24.5 12 30.5 14.5C35.5 16.5 37.5 22.5 35.5 28"
@@ -220,7 +217,7 @@
         );
       case 'feather':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path
               d="M39 9C30 9 19 14.5 14 24C11.5 28.8 10.5 34 10 39C15 38.5 20.2 37.5 25 35C34.5 30 39 18 39 9Z"
               {...common}
@@ -236,7 +233,7 @@
         );
       case 'gem':
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <path d="M15 9H33L42 20L24 41L6 20L15 9Z" {...common} />
             <path d="M16 14L22 14L14 21Z" fill="rgba(255,255,255,0.6)" />
           </svg>
@@ -244,7 +241,7 @@
       case 'orb':
       default:
         return (
-          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible pointer-events-none">
             <circle cx="24" cy="24" r="20" {...common} />
             <ellipse cx="17.5" cy="16.5" rx="5.2" ry="3.1" transform="rotate(-28 17.5 16.5)" fill="rgba(255,255,255,0.72)" />
           </svg>
@@ -281,6 +278,8 @@
     const spawnSlotRef = useRef(0);
     const dragRef = useRef({
       id: null,
+      pointerId: null,
+      pointerType: 'mouse',
       offsetX: 0,
       offsetY: 0,
       startX: 0,
@@ -291,7 +290,6 @@
       vy: 0,
       moved: false
     });
-    const lastTouchTimeRef = useRef(0);
     const rafRef = useRef(null);
     const loopRunningRef = useRef(false);
     const settleFramesRef = useRef(0);
@@ -303,7 +301,10 @@
 
     const getBounds = () => {
       const el = containerRef.current;
-      if (!el) return { w: 340, h: 360 };
+      if (!el || el.clientWidth < 40 || el.clientHeight < 40) {
+        const isSmall = typeof window !== 'undefined' && window.innerWidth < 640;
+        return { w: isSmall ? 290 : 340, h: isSmall ? 255 : 360 };
+      }
       return { w: el.clientWidth, h: el.clientHeight };
     };
 
@@ -337,7 +338,7 @@
           if (dragRef.current.id === b.id) continue;
 
           if (isFloat) {
-            const targetY = Math.max(b.r + 18, Math.min(h - b.r - 18, b.floatY * h));
+            const targetY = Math.max(b.r + 16, Math.min(h - b.r - 16, b.floatY * h));
             b.vy += (targetY - b.y) * 0.0014 * dt;
             b.vx += Math.sin(now * 0.0006 + b.phase) * 0.011 * dt;
             b.vy += Math.cos(now * 0.0005 + b.phase * 1.3) * 0.009 * dt;
@@ -529,11 +530,14 @@
       startLoop();
     }, [startLoop]);
 
-    const spawnCharm = useCallback((emotion, customX = null, customY = 30) => {
+    const spawnCharm = useCallback((emotion, customX = null, customY = 28) => {
       const { w } = getBounds();
-      const r = 25 + Math.floor(Math.random() * 4); // Big, chunky 50–56px charms so 28 fill the jar nicely
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+      const r = isMobile
+        ? 21 + Math.floor(Math.random() * 3) // 42–46px on mobile so 28 charms fit a compact jar
+        : 25 + Math.floor(Math.random() * 4); // 50–56px chunky charms on PC
       const slot = spawnSlotRef.current++ % 4;
-      const spreadX = r + 20 + ((slot + 0.5) / 4) * Math.max(40, w - r * 2 - 40) + (Math.random() - 0.5) * 14;
+      const spreadX = r + 18 + ((slot + 0.5) / 4) * Math.max(40, w - r * 2 - 36) + (Math.random() - 0.5) * 12;
       const x =
         customX !== null
           ? Math.max(r + 10, Math.min(w - r - 10, customX))
@@ -543,9 +547,9 @@
         id: `${emotion.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         emotion,
         x,
-        y: isFloat ? 48 : customY,
+        y: isFloat ? 44 : customY,
         prevX: x,
-        prevY: isFloat ? 48 : customY,
+        prevY: isFloat ? 44 : customY,
         vx: (Math.random() - 0.5) * (isFloat ? 0.9 : 2.2),
         vy: isFloat ? 0.45 : 1.2,
         r,
@@ -596,6 +600,7 @@
 
     const clearJar = () => {
       dragRef.current.id = null;
+      dragRef.current.pointerId = null;
       bodiesRef.current = [];
       charmElsRef.current = {};
       setCharms([]);
@@ -636,7 +641,7 @@
           : [EMOTION_MAP.joyful, EMOTION_MAP.peaceful, EMOTION_MAP.grateful, EMOTION_MAP.cozy];
 
       const timers = initialEmotions.map((em, i) =>
-        setTimeout(() => spawnCharm(em, 65 + (i % 4) * 58, 32), Math.min(i * 55, 700))
+        setTimeout(() => spawnCharm(em, null, 30), Math.min(i * 55, 700))
       );
 
       const readyTimer = setTimeout(() => {
@@ -671,22 +676,29 @@
       } catch {}
     }, [jarStyle, shapeMode, floatMode, jarLabel, charms]);
 
+    // Unified Pointer Event handlers (works identically across iOS Safari, Android Chrome & Desktop)
     const getPointerPos = (e) => {
       const rect = containerRef.current.getBoundingClientRect();
-      const touch = e.touches && e.touches[0];
-      const clientX = touch ? touch.clientX : e.clientX;
-      const clientY = touch ? touch.clientY : e.clientY;
-      return { x: clientX - rect.left, y: clientY - rect.top };
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
 
-    const startDrag = (e, charmId) => {
-      if (!e.touches && Date.now() - lastTouchTimeRef.current < 500) return;
+    const handleCharmPointerDown = (e, charmId) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!containerRef.current) return;
       e.stopPropagation();
+
       const body = bodiesRef.current.find((b) => b.id === charmId);
       if (!body) return;
+
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+
       const pos = getPointerPos(e);
       dragRef.current = {
         id: body.id,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
         offsetX: pos.x - body.x,
         offsetY: pos.y - body.y,
         startX: pos.x,
@@ -700,18 +712,23 @@
       wakeLoop();
     };
 
-    const onMove = (e) => {
-      if (!dragRef.current.id || !containerRef.current) return;
+    const handleCharmPointerMove = (e) => {
+      if (!dragRef.current.id || dragRef.current.pointerId !== e.pointerId) return;
+      if (!containerRef.current) return;
+
       const pos = getPointerPos(e);
+      const moveThreshold = dragRef.current.pointerType === 'touch' ? 10 : 6;
       if (!dragRef.current.moved) {
-        if (Math.hypot(pos.x - dragRef.current.startX, pos.y - dragRef.current.startY) > 6) {
+        if (Math.hypot(pos.x - dragRef.current.startX, pos.y - dragRef.current.startY) > moveThreshold) {
           dragRef.current.moved = true;
         } else {
           return;
         }
       }
+
       const body = bodiesRef.current.find((b) => b.id === dragRef.current.id);
       if (!body) return;
+
       const { w, h } = getBounds();
       const vx = pos.x - dragRef.current.lastX;
       const vy = pos.y - dragRef.current.lastY;
@@ -729,13 +746,21 @@
       syncTransform(body);
     };
 
-    const endDrag = (isCancel = false) => {
+    const handleCharmPointerUp = (e, isCancel = false) => {
+      if (!dragRef.current.id || dragRef.current.pointerId !== e.pointerId) return;
+
+      try {
+        if (e.currentTarget && e.currentTarget.hasPointerCapture && e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+
       const activeId = dragRef.current.id;
-      if (!activeId) return;
       const wasMoved = dragRef.current.moved;
       const vx = dragRef.current.vx;
       const vy = dragRef.current.vy;
       dragRef.current.id = null;
+      dragRef.current.pointerId = null;
 
       if (!isCancel && !wasMoved) {
         removeCharm(activeId);
@@ -812,17 +837,18 @@
       [activeGroup]
     );
 
+    // Compact jar height on mobile so the jar & emotion buttons stay visible together; spacious on desktop
     const jarBodyClasses =
       jarStyle === 'terrarium'
-        ? 'rounded-[46%] max-w-[340px] h-[340px] sm:h-[360px]'
+        ? 'rounded-[46%] max-w-[270px] sm:max-w-[340px] h-[250px] sm:h-[360px]'
         : jarStyle === 'apothecary'
-          ? 'rounded-t-[1.5rem] rounded-b-[1.75rem] max-w-[310px] h-[370px] sm:h-[400px]'
-          : 'rounded-t-[2.6rem] rounded-b-[3.2rem] max-w-[350px] h-[350px] sm:h-[380px]';
+          ? 'rounded-t-[1.5rem] rounded-b-[1.75rem] max-w-[260px] sm:max-w-[310px] h-[270px] sm:h-[400px]'
+          : 'rounded-t-[2.4rem] rounded-b-[3rem] sm:rounded-t-[2.6rem] sm:rounded-b-[3.2rem] max-w-[295px] sm:max-w-[350px] h-[260px] sm:h-[380px]';
 
     const backlightColor = stats.dominant ? stats.dominant.glow : 'rgba(221, 187, 183, 0.25)';
 
     return (
-      <div className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-16 space-y-10 select-none">
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-16 space-y-6 sm:space-y-10 select-none">
         <style>{`
           @keyframes moodPopRing {
             0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
@@ -841,21 +867,21 @@
         `}</style>
 
         {/* Page Header */}
-        <div className="text-center max-w-2xl mx-auto space-y-3">
-          <p className="text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Mood Jar Studio</p>
-          <h1 className="font-serif text-4xl sm:text-5xl text-[var(--text)] leading-tight">
+        <div className="text-center max-w-2xl mx-auto space-y-2 sm:space-y-3">
+          <p className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">Mood Jar Studio</p>
+          <h1 className="font-serif text-3xl sm:text-5xl text-[var(--text)] leading-tight">
             Bottle how you feel.
           </h1>
-          <p className="text-sm sm:text-base text-[var(--text-muted)]">
+          <p className="text-xs sm:text-base text-[var(--text-muted)]">
             Drop in every emotion—bright, quiet, or heavy. Tap any charm to pop it out, drag to toss, or let them float.
           </p>
         </div>
 
         {/* Main 2-Column Studio Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
           {/* Left: Spacious Interactive Glass Jar */}
           <div className="lg:col-span-6 flex flex-col items-center space-y-5">
-            <div className="relative w-full rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 shadow-sm space-y-5 overflow-hidden">
+            <div className="relative w-full rounded-[2rem] sm:rounded-[2.25rem] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-7 shadow-sm space-y-4 sm:space-y-5 overflow-hidden">
               {/* Mood-Reactive Ambient Backlight */}
               <div
                 className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full blur-3xl transition-colors duration-700"
@@ -875,7 +901,7 @@
                   maxLength={32}
                   aria-label="Jar label"
                   placeholder="Label your jar..."
-                  className="bg-transparent font-serif text-xl text-[var(--text)] placeholder:text-[var(--text-muted)]/50 focus:outline-none min-w-0 flex-1"
+                  className="select-text bg-transparent font-serif text-lg sm:text-xl text-[var(--text)] placeholder:text-[var(--text-muted)]/50 focus:outline-none min-w-[130px] flex-1"
                 />
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -908,38 +934,27 @@
               </div>
 
               {/* Glass Jar Vessel */}
-              <div className="relative z-10 flex flex-col items-center pt-1">
+              <div className="relative z-10 flex flex-col items-center pt-0.5 sm:pt-1">
                 {jarStyle === 'terrarium' ? (
-                  <div className="w-20 h-5 rounded-t-lg border border-b-0 border-[#C9A88A]/60 bg-[#D7B99D]/80 dark:bg-[#7A5E48] z-10 shadow-inner" />
+                  <div className="w-20 h-4 sm:h-5 rounded-t-lg border border-b-0 border-[#C9A88A]/60 bg-[#D7B99D]/80 dark:bg-[#7A5E48] z-10 shadow-inner" />
                 ) : jarStyle === 'apothecary' ? (
                   <>
-                    <div className="w-6 h-5 rounded-full border border-[var(--border)] bg-[var(--surface)] -mb-1 z-20 shadow-sm" />
-                    <div className="w-24 h-3.5 rounded-t-md border border-b-0 border-[var(--border)] bg-[var(--surface-alt)] z-10" />
+                    <div className="w-6 h-4 sm:h-5 rounded-full border border-[var(--border)] bg-[var(--surface)] -mb-1 z-20 shadow-sm" />
+                    <div className="w-24 h-3 sm:h-3.5 rounded-t-md border border-b-0 border-[var(--border)] bg-[var(--surface-alt)] z-10" />
                   </>
                 ) : (
                   <>
-                    <div className="w-36 h-4 rounded-t-xl border border-b-0 border-[var(--border)] bg-[var(--surface-alt)] shadow-inner z-10" />
-                    <div className="w-40 h-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] -mt-0.5 z-10" />
+                    <div className="w-32 sm:w-36 h-3.5 sm:h-4 rounded-t-xl border border-b-0 border-[var(--border)] bg-[var(--surface-alt)] shadow-inner z-10" />
+                    <div className="w-36 sm:w-40 h-2 sm:h-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] -mt-0.5 z-10" />
                   </>
                 )}
 
                 {/* Interactive Physics Glass Body */}
                 <div
                   ref={containerRef}
-                  onMouseMove={onMove}
-                  onMouseUp={() => endDrag(false)}
-                  onMouseLeave={() => endDrag(true)}
-                  onTouchMove={onMove}
-                  onTouchEnd={() => {
-                    lastTouchTimeRef.current = Date.now();
-                    endDrag(false);
-                  }}
-                  onTouchCancel={() => {
-                    lastTouchTimeRef.current = Date.now();
-                    endDrag(true);
-                  }}
-                  className={`relative w-full -mt-0.5 border-2 border-[var(--border)] overflow-hidden touch-pan-y transition-all duration-300 ${jarBodyClasses}`}
+                  className={`relative w-full -mt-0.5 border-2 border-[var(--border)] overflow-hidden transition-all duration-300 ${jarBodyClasses}`}
                   style={{
+                    touchAction: 'pan-y',
                     backgroundColor: darkMode ? 'rgba(255,255,255,0.025)' : 'rgba(242,237,229,0.52)',
                     boxShadow: darkMode
                       ? 'inset 0 12px 32px rgba(0,0,0,0.48), inset 0 -12px 28px rgba(255,255,255,0.04)'
@@ -954,7 +969,7 @@
                     }}
                   />
                   <div
-                    className="pointer-events-none absolute top-6 left-4 w-2.5 h-44 rounded-full opacity-35"
+                    className="pointer-events-none absolute top-5 left-4 w-2.5 h-36 sm:h-44 rounded-full opacity-35"
                     style={{ backgroundColor: darkMode ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.92)' }}
                   />
 
@@ -962,7 +977,7 @@
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-8 gap-1.5 opacity-60">
                       <Icon name="Sparkles" size={20} className="text-[var(--text-muted)]" />
                       <p className="font-serif text-base text-[var(--text)]">An empty glass jar</p>
-                      <p className="text-xs text-[var(--text-muted)]">Tap any emotion on the right to drop it in.</p>
+                      <p className="text-xs text-[var(--text-muted)]">Tap any emotion below to drop it in.</p>
                     </div>
                   )}
 
@@ -995,7 +1010,7 @@
                     </div>
                   ))}
 
-                  {/* Big, Crisp, Zero-Filter Emotion Charms */}
+                  {/* Big, Crisp, Mobile-Proof Emotion Charms */}
                   {charms.map((c) => {
                     const body = bodiesRef.current.find((b) => b.id === c.id);
                     const initX = body ? body.x - c.r : 0;
@@ -1010,11 +1025,14 @@
                           else delete charmElsRef.current[c.id];
                         }}
                         type="button"
-                        onMouseDown={(e) => startDrag(e, c.id)}
-                        onTouchStart={(e) => startDrag(e, c.id)}
+                        onPointerDown={(e) => handleCharmPointerDown(e, c.id)}
+                        onPointerMove={handleCharmPointerMove}
+                        onPointerUp={(e) => handleCharmPointerUp(e, false)}
+                        onPointerCancel={(e) => handleCharmPointerUp(e, true)}
                         title={`${c.emotion.label} — tap to pop · drag to toss`}
-                        className="absolute top-0 left-0 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none focus:outline-none"
+                        className="mood-charm-btn absolute top-0 left-0 flex items-center justify-center cursor-grab active:cursor-grabbing focus:outline-none"
                         style={{
+                          touchAction: 'none',
                           width: `${c.r * 2}px`,
                           height: `${c.r * 2}px`,
                           transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`
@@ -1028,7 +1046,7 @@
               </div>
 
               {/* Jar Style & Charm Shape Switchers */}
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)]/70 text-[11px]">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-2 border-t border-[var(--border)]/70 text-[11px]">
                 <div className="flex items-center gap-1">
                   <span className="text-[var(--text-muted)] mr-1">Jar:</span>
                   {JAR_STYLES.map((j) => (
@@ -1069,11 +1087,11 @@
           </div>
 
           {/* Right: Emotion Picker & Emotional Balance Card */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 space-y-5">
+          <div className="lg:col-span-6 space-y-5 sm:space-y-6">
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-7 space-y-4 sm:space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-serif text-2xl text-[var(--text)]">Drop in a feeling</h2>
+                  <h2 className="font-serif text-xl sm:text-2xl text-[var(--text)]">Drop in a feeling</h2>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">{charms.length} / {MAX_CHARMS} charms in your jar</p>
                 </div>
               </div>
@@ -1086,7 +1104,7 @@
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveGroup(tab.id)}
-                      className={`flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition ${
+                      className={`flex-1 min-w-[100px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-medium transition ${
                         active
                           ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm border border-[var(--border)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -1102,7 +1120,7 @@
                 })}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
                 {visibleEmotions.map((em) => {
                   const previewShape = shapeMode === 'mixed' ? em.shape : shapeMode;
                   return (
@@ -1110,9 +1128,9 @@
                       key={em.id}
                       type="button"
                       onClick={() => spawnCharm(em)}
-                      className="group flex items-center gap-2.5 p-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 hover:bg-[var(--surface-alt)] hover:border-[#DDBBB7]/70 transition text-left"
+                      className="group flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 hover:bg-[var(--surface-alt)] hover:border-[#DDBBB7]/70 transition text-left"
                     >
-                      <span className="w-8 h-8 shrink-0 transition-transform duration-200 group-hover:scale-110">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform duration-200 group-hover:scale-110">
                         <CharmSvg shape={previewShape} color={em.color} darkMode={darkMode} />
                       </span>
                       <span className="text-xs font-medium text-[var(--text)] truncate">{em.label}</span>
