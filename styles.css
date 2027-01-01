@@ -23,6 +23,10 @@ body {
   padding: 0;
   font-family: 'DM Sans', sans-serif;
 }
+/* Solid opaque footer so gridlines stop cleanly at the top border below the dearie wordmark */
+footer {
+  background-color: var(--bg) !important;
+}
 /* Synchronized, jitter-free theme transitions */
 .theme-transitioning,
 .theme-transitioning *,
@@ -43,7 +47,7 @@ body {
 .font-serif {
   font-family: 'Playfair Display', Georgia, serif;
 }
-/* Full-viewport drifting homepage gridline background (reaches all the way down) */
+/* Full-viewport drifting homepage gridline background (reaches down behind dearie wordmark) */
 .home-grid-bg {
   position: fixed;
   inset: 0;
