@@ -14,7 +14,8 @@
     editor: '/editor',
     settings: '/settings',
     privacy: '/privacy',
-    terms: '/terms'
+    terms: '/terms',
+    credits: '/credits'
   };
 
   const PATH_TO_PAGE = {
@@ -34,7 +35,10 @@
     '/editor': 'editor',
     '/settings': 'settings',
     '/privacy': 'privacy',
-    '/terms': 'terms'
+    '/terms': 'terms',
+    '/credits': 'credits',
+    '/notice': 'credits',
+    '/disclosure': 'credits'
   };
 
   const PAGE_TITLES = {
@@ -50,7 +54,8 @@
     editor: 'Write — dearie',
     settings: 'Settings — dearie',
     privacy: 'Privacy Policy — dearie',
-    terms: 'Terms of Service — dearie'
+    terms: 'Terms of Service — dearie',
+    credits: 'Credits & Notice — dearie'
   };
 
   const getPageFromPath = (pathname) => {
@@ -147,6 +152,7 @@
       renderManual,
       renderChangelog,
       renderLegal,
+      renderCredits,
       renderUnlock,
       renderAuth,
       renderDashboard,
@@ -1869,6 +1875,7 @@
               <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--text-muted)]">
                 <button type="button" onClick={() => navigate('privacy')} className="hover:text-[var(--text)]">Privacy Policy</button>
                 <button type="button" onClick={() => navigate('terms')} className="hover:text-[var(--text)]">Terms of Service</button>
+                <button type="button" onClick={() => navigate('credits')} className="hover:text-[var(--text)]">Credits &amp; Notice</button>
               </div>
             </div>
           </div>
@@ -1899,6 +1906,7 @@
         case 'settings': return renderProtected(renderSettings);
         case 'privacy': return renderLegal('privacy');
         case 'terms': return renderLegal('terms');
+        case 'credits': return renderCredits();
         case 'home':
         default: return renderHome(ctx);
       }
