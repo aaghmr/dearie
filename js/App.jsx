@@ -1800,8 +1800,8 @@
       <div className="mt-auto">
         {FooterWordmark && <FooterWordmark darkMode={darkMode} />}
         <footer className="relative z-10 border-t border-[var(--border)] bg-[var(--surface)]/50">
-          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
-            <div className="space-y-3">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-12 grid grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+            <div className="col-span-2 sm:col-span-1 space-y-3">
               <DearieLogo size="md" onClick={() => navigate('home')} />
               <p className="text-xs text-[var(--text-muted)] leading-relaxed">A little space for your everything.</p>
 
@@ -1908,9 +1908,66 @@
       }
     };
 
+    const showMobileBottomNav = !!(user && !isLocked && page !== 'editor');
+
+    const renderMobileBottomNav = () => (
+      <nav
+        aria-label="Mobile navigation"
+        className="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-lg px-2 pt-1.5 no-print"
+      >
+        <div className="max-w-md mx-auto grid grid-cols-5 items-center">
+          {[
+            { id: 'dashboard', label: 'Home', icon: 'Home' },
+            { id: 'journal', label: 'Journal', icon: 'BookOpen' }
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigate(item.id)}
+              className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[10px] font-medium transition ${
+                page === item.id ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <Icon name={item.icon} size={18} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+
+          {/* Center Write Pill */}
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => openNewEntry()}
+              aria-label="Write new entry"
+              className="w-11 h-11 rounded-full bg-[var(--text)] text-[var(--bg)] flex items-center justify-center shadow-md"
+            >
+              <Icon name="Plus" size={20} />
+            </button>
+          </div>
+
+          {[
+            { id: 'prompts', label: 'Prompts', icon: 'Sparkles' },
+            { id: 'settings', label: 'Settings', icon: 'Settings' }
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigate(item.id)}
+              className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[10px] font-medium transition ${
+                page === item.id ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <Icon name={item.icon} size={18} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    );
+
     return (
       <div
-        className={`min-h-screen flex flex-col transition-colors duration-300 ${darkMode ? 'dark-theme dark' : 'light-theme'}`}
+        className={`min-h-screen flex flex-col transition-colors duration-300 ${darkMode ? 'dark-theme dark' : 'light-theme'} ${showMobileBottomNav ? 'mobile-has-bottom-nav' : ''}`}
         style={{ backgroundColor: 'var(--bg)', color: 'var(--text)', fontFamily: "'DM Sans', sans-serif" }}
       >
         {renderNavbar()}
@@ -1933,6 +1990,7 @@
           </div>
         </main>
         {page !== 'editor' && renderFooter()}
+        {showMobileBottomNav && renderMobileBottomNav()}
         <ConfirmModal {...confirmState} />
         <Toast toast={toast} />
       </div>
