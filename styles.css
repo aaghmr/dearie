@@ -129,7 +129,7 @@ body {
   background-color: #FFB8C9;
   animation-duration: 0.55s;
 }
-/* Native zero-latency hardware fountain pen cursor (pastel green default, red on clickable, subtle glow) */
+/* Native zero-latency hardware fountain pen cursor (desktop fine-pointer devices only) */
 @media (hover: hover) and (pointer: fine) {
   .light-theme {
     --pen-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='none'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%235CC896' stop-opacity='0.24'/%3E%3Cstop offset='55%25' stop-color='%236FD0A3' stop-opacity='0.09'/%3E%3Cstop offset='100%25' stop-color='%236FD0A3' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='14' fill='url(%23g)'/%3E%3Cpath d='M11.3 17.7L17.7 11.3L24 17.6C24.8 18.4 24.8 19.7 24 20.5L20.5 24C19.7 24.8 18.4 24.8 17.6 24L11.3 17.7Z' fill='none' stroke='%236FD0A3' stroke-width='3.8' stroke-opacity='0.30' stroke-linejoin='round'/%3E%3Cpath d='M4 4L15 8L17 10L10 17L8 15L4 4Z' fill='%2334312F' stroke='%23FAF8F4' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cline x1='4.7' y1='4.7' x2='10.3' y2='10.3' stroke='%23FAF8F4' stroke-width='1.1' stroke-linecap='round'/%3E%3Ccircle cx='10.9' cy='10.9' r='1.1' fill='%23A7F3D0'/%3E%3Cpath d='M11.3 17.7L17.7 11.3L24 17.6C24.8 18.4 24.8 19.7 24 20.5L20.5 24C19.7 24.8 18.4 24.8 17.6 24L11.3 17.7Z' fill='%236FD0A3' stroke='%23FAF8F4' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") 4 4, auto;
@@ -253,8 +253,57 @@ html {
   .home-grid-layer,
   .voice-wave-bar { animation: none; }
 }
-@media print {
-  header, footer, button, .no-print, .home-grid-bg { display: none !important; }
+/* Hide horizontal scrollbars on mobile scrollable toolbars & grids */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
-
-
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* Strictly mobile-only ergonomics (PC >= 768px is 100% untouched) */
+@media (max-width: 767px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+  /* Stop iOS Safari from auto-zooming when tapping inputs */
+  input[type="text"],
+  input[type="password"],
+  input[type="search"],
+  input[type="email"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  /* Safe-area clearance for the mobile bottom nav bar */
+  .mobile-bottom-nav {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-has-bottom-nav footer {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Strictly touch-device tap feel (PC mouse/trackpad ignores this completely) */
+@media (hover: none) and (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a,
+  select,
+  summary,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+@media print {
+  header, footer, button, .no-print, .home-grid-bg, .mobile-bottom-nav { display: none !important; }
+}
