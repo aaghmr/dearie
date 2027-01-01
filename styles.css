@@ -43,27 +43,13 @@ body {
 .font-serif {
   font-family: 'Playfair Display', Georgia, serif;
 }
-/* Subtle smoothly scrolling homepage gridline background */
+/* Lightweight viewport-sized drifting homepage gridline background */
 .home-grid-bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(0, 0, 0, 0.95) 7%,
-    rgba(0, 0, 0, 0.9) 85%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(0, 0, 0, 0.95) 7%,
-    rgba(0, 0, 0, 0.9) 85%,
-    transparent 100%
-  );
 }
 .home-grid-layer {
   position: absolute;
@@ -72,7 +58,7 @@ body {
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 48px 48px;
-  animation: homeGridDrift 22s linear infinite;
+  animation: homeGridDrift 28s linear infinite;
   will-change: transform;
 }
 @keyframes homeGridDrift {
