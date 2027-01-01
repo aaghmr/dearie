@@ -83,6 +83,27 @@ body {
     transform: translate3d(48px, 48px, 0);
   }
 }
+/* Subtle checkerboards for transparent Brand Kit logo previews */
+.checker-dark {
+  background-color: #161618;
+  background-image:
+    linear-gradient(45deg, #1E1E22 25%, transparent 25%),
+    linear-gradient(-45deg, #1E1E22 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1E1E22 75%),
+    linear-gradient(-45deg, transparent 75%, #1E1E22 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+.checker-light {
+  background-color: #EAE6DF;
+  background-image:
+    linear-gradient(45deg, #DFDBD3 25%, transparent 25%),
+    linear-gradient(-45deg, #DFDBD3 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #DFDBD3 75%),
+    linear-gradient(-45deg, transparent 75%, #DFDBD3 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
 /* Smooth animated voice-to-text equalizer bars */
 @keyframes voiceWave {
   0%, 100% {
@@ -235,3 +256,5 @@ html {
 @media print {
   header, footer, button, .no-print, .home-grid-bg { display: none !important; }
 }
+
+
