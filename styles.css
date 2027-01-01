@@ -6,7 +6,7 @@
   --text: #34312F;
   --text-muted: #806E63;
   --accent: #E8CFCA;
-  --grid-line: rgba(128, 110, 99, 0.09);
+  --grid-line: rgba(128, 110, 99, 0.08);
 }
 .dark-theme {
   --bg: #0A0A0A;
@@ -16,7 +16,7 @@
   --text: #F2F2F2;
   --text-muted: #A3A3A3;
   --accent: #6E4C47;
-  --grid-line: rgba(255, 255, 255, 0.055);
+  --grid-line: rgba(255, 255, 255, 0.048);
 }
 body {
   margin: 0;
@@ -47,7 +47,7 @@ footer {
 .font-serif {
   font-family: 'Playfair Display', Georgia, serif;
 }
-/* Full-viewport drifting homepage gridline background (reaches down behind dearie wordmark) */
+/* Full-viewport drifting homepage gridline background with smaller 28px cells */
 .home-grid-bg {
   position: fixed;
   inset: 0;
@@ -57,12 +57,12 @@ footer {
 }
 .home-grid-layer {
   position: absolute;
-  inset: -48px;
+  inset: -28px;
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  animation: homeGridDrift 28s linear infinite;
+  background-size: 28px 28px;
+  animation: homeGridDrift 18s linear infinite;
   will-change: transform;
 }
 @keyframes homeGridDrift {
@@ -70,7 +70,7 @@ footer {
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(48px, 48px, 0);
+    transform: translate3d(28px, 28px, 0);
   }
 }
 /* Subtle checkerboards for transparent Brand Kit logo previews */
