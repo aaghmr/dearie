@@ -220,120 +220,122 @@
           )}
         </div>
 
-        {/* 12-Month × 31-Day Pixel Grid */}
-        <div className="max-w-xl mx-auto">
-          {/* Month Header Row */}
-          <div className="grid grid-cols-[22px_repeat(12,minmax(0,1fr))] sm:grid-cols-[28px_repeat(12,minmax(0,1fr))] gap-1 sm:gap-1.5 mb-1.5 items-center text-center">
-            <div />
-            {MONTH_LABELS.map((label, mIdx) => (
-              <div
-                key={mIdx}
-                title={MONTH_FULL[mIdx]}
-                className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]"
-              >
-                {label}
-              </div>
-            ))}
-          </div>
-
-          {/* 31 Day Rows */}
-          <div className="space-y-1 sm:space-y-1.5">
-            {Array.from({ length: 31 }, (_, rowIdx) => {
-              const dayNum = rowIdx + 1;
-              return (
+        {/* 12-Month × 31-Day Pixel Grid (scrollable on narrow phones, unchanged on PC) */}
+        <div className="overflow-x-auto no-scrollbar -mx-2 px-2 sm:mx-0 sm:px-0">
+          <div className="min-w-[330px] max-w-xl mx-auto">
+            {/* Month Header Row */}
+            <div className="grid grid-cols-[22px_repeat(12,minmax(0,1fr))] sm:grid-cols-[28px_repeat(12,minmax(0,1fr))] gap-1 sm:gap-1.5 mb-1.5 items-center text-center">
+              <div />
+              {MONTH_LABELS.map((label, mIdx) => (
                 <div
-                  key={dayNum}
-                  className="grid grid-cols-[22px_repeat(12,minmax(0,1fr))] sm:grid-cols-[28px_repeat(12,minmax(0,1fr))] gap-1 sm:gap-1.5 items-center"
+                  key={mIdx}
+                  title={MONTH_FULL[mIdx]}
+                  className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]"
                 >
-                  <span className="text-[10px] text-[var(--text-muted)] text-right pr-1 select-none tabular-nums">
-                    {dayNum}
-                  </span>
-
-                  {Array.from({ length: 12 }, (_, mIdx) => {
-                    if (dayNum > daysInMonth[mIdx]) {
-                      return <div key={mIdx} className="aspect-square" aria-hidden="true" />;
-                    }
-
-                    const cellDate = new Date(selectedYear, mIdx, dayNum);
-                    const key = toLocalDateKey(cellDate);
-                    const dayEntries = entriesByDay[key] || [];
-                    const primary = dayEntries[0] || null;
-                    const mood = primary ? getMoodObj(primary.mood) : null;
-                    const isToday = key === todayKey;
-                    const isFuture = cellDate > today;
-                    const isDimmed =
-                      highlightMood && (!mood || mood.id !== highlightMood);
-                    const isSelectedMulti = multiDayKey === key;
-
-                    const dateLabel = `${MONTH_FULL[mIdx]} ${dayNum}, ${selectedYear}`;
-
-                    return (
-                      <button
-                        key={mIdx}
-                        type="button"
-                        disabled={isFuture && dayEntries.length === 0}
-                        onClick={() => handlePixelClick(cellDate, key, dayEntries, isFuture)}
-                        onMouseEnter={() =>
-                          setHoveredInfo({
-                            dateLabel,
-                            mood,
-                            count: dayEntries.length,
-                            title: primary?.title || '',
-                            isFuture
-                          })
-                        }
-                        onFocus={() =>
-                          setHoveredInfo({
-                            dateLabel,
-                            mood,
-                            count: dayEntries.length,
-                            title: primary?.title || '',
-                            isFuture
-                          })
-                        }
-                        aria-label={
-                          mood
-                            ? `${dateLabel}: ${mood.label}${dayEntries.length > 1 ? ` (${dayEntries.length} entries)` : ''}`
-                            : `${dateLabel}: No entry`
-                        }
-                        className={`relative aspect-square rounded-[5px] sm:rounded-[6px] transition-all duration-200 focus:outline-none ${
-                          mood
-                            ? 'cursor-pointer hover:scale-115 hover:z-10'
-                            : isFuture
-                              ? 'opacity-30 cursor-default bg-[var(--surface-alt)]/40 border border-[var(--border)]/40'
-                              : 'cursor-pointer bg-[var(--surface-alt)]/60 border border-[var(--border)]/60 hover:border-[#DDBBB7] hover:scale-105'
-                        } ${
-                          isToday
-                            ? 'ring-2 ring-[var(--text)]/75 ring-offset-1 ring-offset-[var(--surface)]'
-                            : ''
-                        } ${
-                          isSelectedMulti
-                            ? 'ring-2 ring-[#FFB8C9] ring-offset-1 ring-offset-[var(--surface)] scale-110 z-10'
-                            : ''
-                        } ${isDimmed ? 'opacity-20 scale-95' : ''}`}
-                        style={
-                          mood
-                            ? {
-                                backgroundColor: mood.color,
-                                boxShadow: darkMode
-                                  ? `0 0 11px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.55)`
-                                  : `0 2px 9px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.7)`
-                              }
-                            : undefined
-                        }
-                      >
-                        {dayEntries.length > 1 && (
-                          <span
-                            className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-[#2F2B28]/70"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
+                  {label}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+
+            {/* 31 Day Rows */}
+            <div className="space-y-1 sm:space-y-1.5">
+              {Array.from({ length: 31 }, (_, rowIdx) => {
+                const dayNum = rowIdx + 1;
+                return (
+                  <div
+                    key={dayNum}
+                    className="grid grid-cols-[22px_repeat(12,minmax(0,1fr))] sm:grid-cols-[28px_repeat(12,minmax(0,1fr))] gap-1 sm:gap-1.5 items-center"
+                  >
+                    <span className="text-[10px] text-[var(--text-muted)] text-right pr-1 select-none tabular-nums">
+                      {dayNum}
+                    </span>
+
+                    {Array.from({ length: 12 }, (_, mIdx) => {
+                      if (dayNum > daysInMonth[mIdx]) {
+                        return <div key={mIdx} className="aspect-square" aria-hidden="true" />;
+                      }
+
+                      const cellDate = new Date(selectedYear, mIdx, dayNum);
+                      const key = toLocalDateKey(cellDate);
+                      const dayEntries = entriesByDay[key] || [];
+                      const primary = dayEntries[0] || null;
+                      const mood = primary ? getMoodObj(primary.mood) : null;
+                      const isToday = key === todayKey;
+                      const isFuture = cellDate > today;
+                      const isDimmed =
+                        highlightMood && (!mood || mood.id !== highlightMood);
+                      const isSelectedMulti = multiDayKey === key;
+
+                      const dateLabel = `${MONTH_FULL[mIdx]} ${dayNum}, ${selectedYear}`;
+
+                      return (
+                        <button
+                          key={mIdx}
+                          type="button"
+                          disabled={isFuture && dayEntries.length === 0}
+                          onClick={() => handlePixelClick(cellDate, key, dayEntries, isFuture)}
+                          onMouseEnter={() =>
+                            setHoveredInfo({
+                              dateLabel,
+                              mood,
+                              count: dayEntries.length,
+                              title: primary?.title || '',
+                              isFuture
+                            })
+                          }
+                          onFocus={() =>
+                            setHoveredInfo({
+                              dateLabel,
+                              mood,
+                              count: dayEntries.length,
+                              title: primary?.title || '',
+                              isFuture
+                            })
+                          }
+                          aria-label={
+                            mood
+                              ? `${dateLabel}: ${mood.label}${dayEntries.length > 1 ? ` (${dayEntries.length} entries)` : ''}`
+                              : `${dateLabel}: No entry`
+                          }
+                          className={`relative aspect-square rounded-[5px] sm:rounded-[6px] transition-all duration-200 focus:outline-none ${
+                            mood
+                              ? 'cursor-pointer hover:scale-115 hover:z-10'
+                              : isFuture
+                                ? 'opacity-30 cursor-default bg-[var(--surface-alt)]/40 border border-[var(--border)]/40'
+                                : 'cursor-pointer bg-[var(--surface-alt)]/60 border border-[var(--border)]/60 hover:border-[#DDBBB7] hover:scale-105'
+                          } ${
+                            isToday
+                              ? 'ring-2 ring-[var(--text)]/75 ring-offset-1 ring-offset-[var(--surface)]'
+                              : ''
+                          } ${
+                            isSelectedMulti
+                              ? 'ring-2 ring-[#FFB8C9] ring-offset-1 ring-offset-[var(--surface)] scale-110 z-10'
+                              : ''
+                          } ${isDimmed ? 'opacity-20 scale-95' : ''}`}
+                          style={
+                            mood
+                              ? {
+                                  backgroundColor: mood.color,
+                                  boxShadow: darkMode
+                                    ? `0 0 11px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.55)`
+                                    : `0 2px 9px ${mood.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.7)`
+                                }
+                              : undefined
+                          }
+                        >
+                          {dayEntries.length > 1 && (
+                            <span
+                              className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-[#2F2B28]/70"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
