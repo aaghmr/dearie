@@ -3,28 +3,31 @@
   window.Dearie = window.Dearie || {};
 
   const STUDIO_STORAGE_KEY = 'dearie_moodjar_studio_v1';
+  const MAX_CHARMS = 65;
 
   const EMOTIONS = [
-    // Bright & Positive
-    { id: 'joyful', label: 'Joyful', group: 'bright', color: '#FFE382', glow: 'rgba(255, 227, 130, 0.62)', shape: 'orb', mapMood: 'happy' },
+    // Bright & Positive (6 unique pastel colors & 6 unique shapes)
+    { id: 'joyful', label: 'Joyful', group: 'bright', color: '#FFE382', glow: 'rgba(255, 227, 130, 0.62)', shape: 'sun', mapMood: 'happy' },
     { id: 'grateful', label: 'Grateful', group: 'bright', color: '#FFB8C9', glow: 'rgba(255, 184, 201, 0.62)', shape: 'heart', mapMood: 'grateful' },
-    { id: 'loved', label: 'Loved', group: 'bright', color: '#FFACE4', glow: 'rgba(255, 172, 228, 0.62)', shape: 'heart', mapMood: 'loved' },
+    { id: 'loved', label: 'Loved', group: 'bright', color: '#FFACE4', glow: 'rgba(255, 172, 228, 0.62)', shape: 'flower', mapMood: 'loved' },
     { id: 'excited', label: 'Excited', group: 'bright', color: '#FFC48C', glow: 'rgba(255, 196, 140, 0.62)', shape: 'star', mapMood: 'excited' },
-    { id: 'proud', label: 'Proud', group: 'bright', color: '#FFF0A6', glow: 'rgba(255, 240, 166, 0.60)', shape: 'star', mapMood: 'happy' },
-    { id: 'hopeful', label: 'Hopeful', group: 'bright', color: '#B6F5D8', glow: 'rgba(182, 245, 216, 0.60)', shape: 'orb', mapMood: 'peaceful' },
-    // Calm & In-Between
+    { id: 'proud', label: 'Proud', group: 'bright', color: '#FFF0A6', glow: 'rgba(255, 240, 166, 0.60)', shape: 'crown', mapMood: 'happy' },
+    { id: 'hopeful', label: 'Hopeful', group: 'bright', color: '#B6F5D8', glow: 'rgba(182, 245, 216, 0.60)', shape: 'sparkle', mapMood: 'peaceful' },
+
+    // Calm & In-Between (6 unique pastel colors & 6 unique shapes)
     { id: 'peaceful', label: 'Peaceful', group: 'calm', color: '#A7F3D0', glow: 'rgba(167, 243, 208, 0.58)', shape: 'cloud', mapMood: 'peaceful' },
-    { id: 'cozy', label: 'Cozy', group: 'calm', color: '#F6D7B8', glow: 'rgba(246, 215, 184, 0.58)', shape: 'orb', mapMood: 'peaceful' },
-    { id: 'nostalgic', label: 'Nostalgic', group: 'calm', color: '#E6C7FF', glow: 'rgba(230, 199, 255, 0.58)', shape: 'moon', mapMood: 'grateful' },
-    { id: 'daydreaming', label: 'Daydreaming', group: 'calm', color: '#C2E7FF', glow: 'rgba(194, 231, 255, 0.58)', shape: 'cloud', mapMood: 'peaceful' },
-    { id: 'curious', label: 'Curious', group: 'calm', color: '#AEECEB', glow: 'rgba(174, 236, 235, 0.58)', shape: 'star', mapMood: 'excited' },
+    { id: 'cozy', label: 'Cozy', group: 'calm', color: '#F6D7B8', glow: 'rgba(246, 215, 184, 0.58)', shape: 'clover', mapMood: 'peaceful' },
+    { id: 'nostalgic', label: 'Nostalgic', group: 'calm', color: '#E6C7FF', glow: 'rgba(230, 199, 255, 0.58)', shape: 'butterfly', mapMood: 'grateful' },
+    { id: 'daydreaming', label: 'Daydreaming', group: 'calm', color: '#C2E7FF', glow: 'rgba(194, 231, 255, 0.58)', shape: 'planet', mapMood: 'peaceful' },
+    { id: 'curious', label: 'Curious', group: 'calm', color: '#AEECEB', glow: 'rgba(174, 236, 235, 0.58)', shape: 'diamond', mapMood: 'excited' },
     { id: 'neutral', label: 'Neutral', group: 'calm', color: '#DCE5F2', glow: 'rgba(220, 229, 242, 0.50)', shape: 'orb', mapMood: 'neutral' },
-    // Heavy & Negative
+
+    // Heavy & Negative (6 unique pastel colors & 6 unique shapes)
     { id: 'tired', label: 'Tired', group: 'heavy', color: '#C9B6FF', glow: 'rgba(201, 182, 255, 0.58)', shape: 'moon', mapMood: 'tired' },
     { id: 'sad', label: 'Sad', group: 'heavy', color: '#A6DCFF', glow: 'rgba(166, 220, 255, 0.58)', shape: 'drop', mapMood: 'sad' },
-    { id: 'anxious', label: 'Anxious', group: 'heavy', color: '#FFAFA3', glow: 'rgba(255, 175, 163, 0.58)', shape: 'gem', mapMood: 'anxious' },
-    { id: 'overwhelmed', label: 'Overwhelmed', group: 'heavy', color: '#D6B8E8', glow: 'rgba(214, 184, 232, 0.58)', shape: 'cloud', mapMood: 'anxious' },
-    { id: 'lonely', label: 'Lonely', group: 'heavy', color: '#9EC2F0', glow: 'rgba(158, 194, 240, 0.58)', shape: 'drop', mapMood: 'sad' },
+    { id: 'anxious', label: 'Anxious', group: 'heavy', color: '#FFAFA3', glow: 'rgba(255, 175, 163, 0.58)', shape: 'bolt', mapMood: 'anxious' },
+    { id: 'overwhelmed', label: 'Overwhelmed', group: 'heavy', color: '#D6B8E8', glow: 'rgba(214, 184, 232, 0.58)', shape: 'spiral', mapMood: 'anxious' },
+    { id: 'lonely', label: 'Lonely', group: 'heavy', color: '#9EC2F0', glow: 'rgba(158, 194, 240, 0.58)', shape: 'feather', mapMood: 'sad' },
     { id: 'frustrated', label: 'Frustrated', group: 'heavy', color: '#FF9AA4', glow: 'rgba(255, 154, 164, 0.58)', shape: 'gem', mapMood: 'anxious' }
   ];
 
@@ -46,89 +49,207 @@
   ];
 
   const SHAPE_MODES = [
-    { id: 'mixed', label: 'Mixed' },
+    { id: 'mixed', label: 'Unique' },
     { id: 'orb', label: 'Orbs' },
     { id: 'heart', label: 'Hearts' },
     { id: 'star', label: 'Stars' }
   ];
 
   const CharmSvg = ({ shape, color, darkMode }) => {
-    const stroke = darkMode ? 'rgba(255,255,255,0.55)' : 'rgba(52,49,47,0.14)';
-    const common = { fill: color, stroke, strokeWidth: 1.5, strokeLinejoin: 'round' };
+    const stroke = darkMode ? 'rgba(255,255,255,0.55)' : 'rgba(52,49,47,0.16)';
+    const common = { fill: color, stroke, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' };
 
-    if (shape === 'heart') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M24 41C24 41 6 30.2 6 17.5C6 11.4 10.6 7 16.2 7C19.8 7 22.6 8.9 24 11.6C25.4 8.9 28.2 7 31.8 7C37.4 7 42 11.4 42 17.5C42 30.2 24 41 24 41Z"
-            {...common}
-          />
-          <ellipse cx="15.5" cy="15.5" rx="3.2" ry="1.8" transform="rotate(-28 15.5 15.5)" fill="rgba(255,255,255,0.65)" />
-        </svg>
-      );
+    switch (shape) {
+      case 'sun':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 4L27.8 11.2L35.8 9.2L34.8 17.4L42.4 20.6L37.4 27L40.8 34.4L32.8 35.6L30.8 43.4L24 39L17.2 43.4L15.2 35.6L7.2 34.4L10.6 27L5.6 20.6L13.2 17.4L12.2 9.2L20.2 11.2L24 4Z"
+              {...common}
+            />
+            <circle cx="20" cy="19" r="3" fill="rgba(255,255,255,0.62)" />
+          </svg>
+        );
+      case 'heart':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 41C24 41 6 30.2 6 17.5C6 11.4 10.6 7 16.2 7C19.8 7 22.6 8.9 24 11.6C25.4 8.9 28.2 7 31.8 7C37.4 7 42 11.4 42 17.5C42 30.2 24 41 24 41Z"
+              {...common}
+            />
+            <ellipse cx="15.5" cy="15.5" rx="3.2" ry="1.8" transform="rotate(-28 15.5 15.5)" fill="rgba(255,255,255,0.65)" />
+          </svg>
+        );
+      case 'flower':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <circle cx="24" cy="13" r="8" {...common} />
+            <circle cx="34.5" cy="20.6" r="8" {...common} />
+            <circle cx="30.5" cy="33" r="8" {...common} />
+            <circle cx="17.5" cy="33" r="8" {...common} />
+            <circle cx="13.5" cy="20.6" r="8" {...common} />
+            <circle cx="24" cy="24" r="6.2" fill="rgba(255,255,255,0.72)" stroke={stroke} strokeWidth="1.2" />
+          </svg>
+        );
+      case 'star':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 5.5L29.4 16.6L41.6 18.4L32.8 27L34.9 39.2L24 33.4L13.1 39.2L15.2 27L6.4 18.4L18.6 16.6L24 5.5Z"
+              {...common}
+            />
+            <circle cx="20.5" cy="17.5" r="2.3" fill="rgba(255,255,255,0.62)" />
+          </svg>
+        );
+      case 'crown':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M8 35L6 16L16.5 23L24 11L31.5 23L42 16L40 35C40 36.7 38.7 38 37 38H11C9.3 38 8 36.7 8 35Z"
+              {...common}
+            />
+            <circle cx="24" cy="27.5" r="2.6" fill="rgba(255,255,255,0.7)" />
+          </svg>
+        );
+      case 'sparkle':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 4C25.8 15.5 32.5 22.2 44 24C32.5 25.8 25.8 32.5 24 44C22.2 32.5 15.5 25.8 4 24C15.5 22.2 22.2 15.5 24 4Z"
+              {...common}
+            />
+            <circle cx="22" cy="20" r="2.5" fill="rgba(255,255,255,0.72)" />
+          </svg>
+        );
+      case 'cloud':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M14 36H35.5C39.6 36 43 32.8 43 28.8C43 25.1 40.1 22.1 36.4 21.8C35.2 15.6 29.8 11 23.2 11C17.2 11 12.2 15.1 10.7 20.6C7.4 21.5 5 24.5 5 28.1C5 32.5 9 36 14 36Z"
+              {...common}
+            />
+            <ellipse cx="20" cy="18.5" rx="4.2" ry="2" transform="rotate(-15 20 18.5)" fill="rgba(255,255,255,0.62)" />
+          </svg>
+        );
+      case 'clover':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <circle cx="24" cy="14.5" r="8.5" {...common} />
+            <circle cx="33.5" cy="24" r="8.5" {...common} />
+            <circle cx="24" cy="33.5" r="8.5" {...common} />
+            <circle cx="14.5" cy="24" r="8.5" {...common} />
+            <circle cx="21.5" cy="20.5" r="2.6" fill="rgba(255,255,255,0.65)" />
+          </svg>
+        );
+      case 'butterfly':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 22C21 12 10 9 7.5 16.5C5.5 22.5 12 26 17 25.5C11 27.5 9 35 14.5 38.5C19 41.2 23 36 24 30.5C25 36 29 41.2 33.5 38.5C39 35 37 27.5 31 25.5C36 26 42.5 22.5 40.5 16.5C38 9 27 12 24 22Z"
+              {...common}
+            />
+            <ellipse cx="24" cy="26" rx="2" ry="7.5" fill="rgba(255,255,255,0.7)" />
+          </svg>
+        );
+      case 'planet':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <circle cx="24" cy="24" r="14" {...common} />
+            <ellipse
+              cx="24"
+              cy="25"
+              rx="21"
+              ry="5.5"
+              transform="rotate(-22 24 25)"
+              fill="none"
+              stroke={darkMode ? 'rgba(255,255,255,0.8)' : 'rgba(52,49,47,0.35)'}
+              strokeWidth="2.4"
+            />
+            <ellipse cx="19" cy="18" rx="3.4" ry="2" transform="rotate(-28 19 18)" fill="rgba(255,255,255,0.68)" />
+          </svg>
+        );
+      case 'diamond':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path d="M24 5L40 24L24 43L8 24L24 5Z" {...common} />
+            <path d="M24 11L30 22H18L24 11Z" fill="rgba(255,255,255,0.5)" />
+          </svg>
+        );
+      case 'moon':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M35.5 31.8C27.2 31.8 20.5 25.1 20.5 16.8C20.5 13 21.9 9.5 24.3 6.8C15.5 7.5 8.5 14.9 8.5 24C8.5 33.5 16.2 41.2 25.7 41.2C32.4 41.2 38.2 37.3 41 31.6C39.3 31.7 37.4 31.8 35.5 31.8Z"
+              {...common}
+            />
+            <circle cx="15" cy="21" r="2.2" fill="rgba(255,255,255,0.6)" />
+          </svg>
+        );
+      case 'drop':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M24 5.5C24 5.5 10 20.8 10 29.5C10 37.2 16.3 42.5 24 42.5C31.7 42.5 38 37.2 38 29.5C38 20.8 24 5.5 24 5.5Z"
+              {...common}
+            />
+            <ellipse cx="18.2" cy="27.5" rx="2.2" ry="4.5" transform="rotate(-14 18.2 27.5)" fill="rgba(255,255,255,0.65)" />
+          </svg>
+        );
+      case 'bolt':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M28 5L11 26H23L19 43L37 21H25L28 5Z"
+              {...common}
+            />
+            <circle cx="22" cy="18" r="2" fill="rgba(255,255,255,0.62)" />
+          </svg>
+        );
+      case 'spiral':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <circle cx="24" cy="24" r="19" {...common} />
+            <path
+              d="M24 24C24 21.5 26.5 20.5 28 22C30 24 29 28 25.5 29C20.5 30.5 16.5 26.5 17 21.5C17.8 15 24.5 12 30.5 14.5C35.5 16.5 37.5 22.5 35.5 28"
+              fill="none"
+              stroke={darkMode ? 'rgba(255,255,255,0.75)' : 'rgba(52,49,47,0.38)'}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        );
+      case 'feather':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path
+              d="M39 9C30 9 19 14.5 14 24C11.5 28.8 10.5 34 10 39C15 38.5 20.2 37.5 25 35C34.5 30 39 18 39 9Z"
+              {...common}
+            />
+            <path
+              d="M10 39L32 17"
+              fill="none"
+              stroke={darkMode ? 'rgba(255,255,255,0.75)' : 'rgba(52,49,47,0.32)'}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        );
+      case 'gem':
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <path d="M15 9H33L42 20L24 41L6 20L15 9Z" {...common} />
+            <path d="M16 14L22 14L14 21Z" fill="rgba(255,255,255,0.6)" />
+          </svg>
+        );
+      case 'orb':
+      default:
+        return (
+          <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
+            <circle cx="24" cy="24" r="20" {...common} />
+            <ellipse cx="17.5" cy="16.5" rx="5.2" ry="3.1" transform="rotate(-28 17.5 16.5)" fill="rgba(255,255,255,0.72)" />
+          </svg>
+        );
     }
-    if (shape === 'star') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M24 5.5L29.4 16.6L41.6 18.4L32.8 27L34.9 39.2L24 33.4L13.1 39.2L15.2 27L6.4 18.4L18.6 16.6L24 5.5Z"
-            {...common}
-          />
-          <circle cx="20.5" cy="17.5" r="2.3" fill="rgba(255,255,255,0.62)" />
-        </svg>
-      );
-    }
-    if (shape === 'cloud') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M14 36H35.5C39.6 36 43 32.8 43 28.8C43 25.1 40.1 22.1 36.4 21.8C35.2 15.6 29.8 11 23.2 11C17.2 11 12.2 15.1 10.7 20.6C7.4 21.5 5 24.5 5 28.1C5 32.5 9 36 14 36Z"
-            {...common}
-          />
-          <ellipse cx="20" cy="18.5" rx="4.2" ry="2" transform="rotate(-15 20 18.5)" fill="rgba(255,255,255,0.62)" />
-        </svg>
-      );
-    }
-    if (shape === 'moon') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M35.5 31.8C27.2 31.8 20.5 25.1 20.5 16.8C20.5 13 21.9 9.5 24.3 6.8C15.5 7.5 8.5 14.9 8.5 24C8.5 33.5 16.2 41.2 25.7 41.2C32.4 41.2 38.2 37.3 41 31.6C39.3 31.7 37.4 31.8 35.5 31.8Z"
-            {...common}
-          />
-          <circle cx="15" cy="21" r="2.2" fill="rgba(255,255,255,0.6)" />
-        </svg>
-      );
-    }
-    if (shape === 'drop') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M24 5.5C24 5.5 10 20.8 10 29.5C10 37.2 16.3 42.5 24 42.5C31.7 42.5 38 37.2 38 29.5C38 20.8 24 5.5 24 5.5Z"
-            {...common}
-          />
-          <ellipse cx="18.2" cy="27.5" rx="2.2" ry="4.5" transform="rotate(-14 18.2 27.5)" fill="rgba(255,255,255,0.65)" />
-        </svg>
-      );
-    }
-    if (shape === 'gem') {
-      return (
-        <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-          <path
-            d="M15 9H33L42 20L24 41L6 20L15 9Z"
-            {...common}
-          />
-          <path d="M16 14L22 14L14 21Z" fill="rgba(255,255,255,0.6)" />
-        </svg>
-      );
-    }
-    // Default: glowing glass orb
-    return (
-      <svg viewBox="0 0 48 48" className="w-full h-full overflow-visible">
-        <circle cx="24" cy="24" r="20" {...common} />
-        <ellipse cx="17.5" cy="16.5" rx="5.2" ry="3.1" transform="rotate(-28 17.5 16.5)" fill="rgba(255,255,255,0.72)" />
-      </svg>
-    );
   };
 
   const MoodJarPage = ({ ctx }) => {
@@ -204,8 +325,8 @@
         const bodies = bodiesRef.current;
         const isFloat = floatModeRef.current;
         const gravity = isFloat ? 0 : 0.42;
-        const damping = isFloat ? 0.88 : 0.72;
-        const friction = isFloat ? 0.992 : 0.96;
+        const damping = isFloat ? 0.65 : 0.72;
+        const friction = isFloat ? 0.968 : 0.96;
 
         let maxSpeed = 0;
 
@@ -217,11 +338,22 @@
           }
 
           if (isFloat) {
-            b.vx += Math.sin(now * 0.0012 + b.phase) * 0.025 * dt;
-            b.vy += Math.cos(now * 0.0011 + b.phase * 1.3) * 0.025 * dt;
+            // Soft interior buoyancy: keeps charms drifting slowly INSIDE the jar (20%–82% height), never piled at the ceiling
+            const targetY = Math.max(b.r + 18, Math.min(h - b.r - 18, b.floatY * h));
+            b.vy += (targetY - b.y) * 0.0016 * dt;
+            b.vx += Math.sin(now * 0.00065 + b.phase) * 0.012 * dt;
+            b.vy += Math.cos(now * 0.00055 + b.phase * 1.35) * 0.010 * dt;
             b.vx *= friction;
             b.vy *= friction;
-            b.vrot *= 0.99;
+            b.vrot *= 0.975;
+
+            // Gentle speed cap so float mode always feels slow, calm, and weightless
+            const spd = Math.hypot(b.vx, b.vy);
+            if (spd > 1.35) {
+              const s = 1.35 / spd;
+              b.vx *= s;
+              b.vy *= s;
+            }
           } else {
             b.vy += gravity * dt;
             b.vrot *= 0.985;
@@ -248,7 +380,7 @@
             if (isFloat) {
               b.vy = -Math.abs(b.vy) * damping;
             } else {
-              b.vy = -Math.abs(b.vy) * (Math.abs(b.vy) > 1.2 ? 0.48 : 0);
+              b.vy = -Math.abs(b.vy) * (Math.abs(b.vy) > 1.2 ? 0.45 : 0);
               b.vx *= friction;
               b.vrot *= 0.85;
             }
@@ -266,7 +398,7 @@
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const dist = Math.hypot(dx, dy) || 0.001;
-            const minDist = a.r + b.r + 1.5;
+            const minDist = a.r + b.r + 1;
             if (dist < minDist) {
               const overlap = (minDist - dist) * 0.5;
               const nx = dx / dist;
@@ -283,7 +415,8 @@
               const rvy = b.vy - a.vy;
               const velAlongNormal = rvx * nx + rvy * ny;
               if (velAlongNormal < 0) {
-                const impulse = -0.65 * velAlongNormal;
+                const restitution = isFloat ? 0.35 : 0.62;
+                const impulse = -restitution * velAlongNormal;
                 if (dragRef.current.id !== a.id) {
                   a.vx -= impulse * nx;
                   a.vy -= impulse * ny;
@@ -327,27 +460,28 @@
       startLoop();
     }, [startLoop]);
 
-    const spawnCharm = useCallback((emotion, customX = null, customY = 30) => {
+    const spawnCharm = useCallback((emotion, customX = null, customY = 28) => {
       const { w } = getBounds();
-      const r = 22 + Math.floor(Math.random() * 5); // 22–26px natural variety
+      const r = 18 + Math.floor(Math.random() * 4); // 18–21px radius so 65 charms fill the jar naturally
       const x =
         customX !== null
           ? Math.max(r + 10, Math.min(w - r - 10, customX))
-          : r + 28 + Math.random() * Math.max(40, w - r * 2 - 56);
+          : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
+      const isFloat = floatModeRef.current;
       const body = {
         id: `${emotion.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         emotion,
         x,
-        y: customY,
-        vx: (Math.random() - 0.5) * 4,
-        vy: floatModeRef.current ? (Math.random() - 0.5) * 2.5 : 1.5,
+        y: isFloat ? 46 : customY,
+        vx: (Math.random() - 0.5) * (isFloat ? 1.1 : 3.6),
+        vy: isFloat ? 0.55 : 1.5,
         r,
         rot: (Math.random() - 0.5) * 26,
-        vrot: (Math.random() - 0.5) * 2.4,
-        phase: Math.random() * Math.PI * 2
+        vrot: (Math.random() - 0.5) * (isFloat ? 0.8 : 2.2),
+        phase: Math.random() * Math.PI * 2,
+        floatY: 0.22 + Math.random() * 0.60
       };
-      // Cap at 28 charms for spacious, smooth physics
-      const nextBodies = [...bodiesRef.current.slice(-27), body];
+      const nextBodies = [...bodiesRef.current.slice(-(MAX_CHARMS - 1)), body];
       const keptIds = new Set(nextBodies.map((b) => b.id));
       Object.keys(charmElsRef.current).forEach((id) => {
         if (!keptIds.has(id)) delete charmElsRef.current[id];
@@ -378,10 +512,11 @@
     }, [triggerPopBurst, wakeLoop]);
 
     const shakeJar = () => {
+      const isFloat = floatModeRef.current;
       bodiesRef.current.forEach((b) => {
-        b.vx += (Math.random() - 0.5) * 16;
-        b.vy -= 8 + Math.random() * 7;
-        b.vrot += (Math.random() - 0.5) * 12;
+        b.vx += (Math.random() - 0.5) * (isFloat ? 3 : 16);
+        b.vy += isFloat ? (Math.random() - 0.5) * 3 : -(8 + Math.random() * 7);
+        b.vrot += (Math.random() - 0.5) * (isFloat ? 3 : 12);
       });
       wakeLoop();
     };
@@ -398,9 +533,14 @@
         const next = !prev;
         floatModeRef.current = next;
         if (next) {
-          bodiesRef.current.forEach((b) => {
-            b.vx += (Math.random() - 0.5) * 3.5;
-            b.vy = -1.5 - Math.random() * 2.5;
+          const total = Math.max(1, bodiesRef.current.length);
+          bodiesRef.current.forEach((b, idx) => {
+            // Distribute target float heights smoothly across the interior of the jar
+            b.floatY = 0.22 + ((idx + 0.5) / total) * 0.58 + (Math.random() - 0.5) * 0.08;
+            b.floatY = Math.max(0.20, Math.min(0.82, b.floatY));
+            b.vx = (Math.random() - 0.5) * 0.8;
+            b.vy = -0.35 - Math.random() * 0.45;
+            b.vrot = (Math.random() - 0.5) * 0.6;
           });
         }
         wakeLoop();
@@ -420,16 +560,16 @@
 
       const initialEmotions =
         savedIds !== null
-          ? savedIds
+          ? savedIds.slice(-MAX_CHARMS)
           : [EMOTION_MAP.joyful, EMOTION_MAP.peaceful, EMOTION_MAP.grateful, EMOTION_MAP.cozy];
 
       const timers = initialEmotions.map((em, i) =>
-        setTimeout(() => spawnCharm(em, 75 + (i % 5) * 48, 34), i * 95)
+        setTimeout(() => spawnCharm(em, 65 + (i % 6) * 42, 30), Math.min(i * 45, 900))
       );
 
       const readyTimer = setTimeout(() => {
         hydratedRef.current = true;
-      }, initialEmotions.length * 95 + 120);
+      }, Math.min(initialEmotions.length * 45, 900) + 120);
 
       const handleResize = () => wakeLoop();
       window.addEventListener('resize', handleResize);
@@ -511,6 +651,9 @@
       body.y = Math.max(body.r + 8, Math.min(h - body.r - 8, pos.y - dragRef.current.offsetY));
       body.vx = 0;
       body.vy = 0;
+      if (floatModeRef.current && h > 0) {
+        body.floatY = Math.max(0.18, Math.min(0.84, body.y / h));
+      }
       syncTransform(body);
     };
 
@@ -529,9 +672,10 @@
 
       const body = bodiesRef.current.find((b) => b.id === activeId);
       if (body) {
-        body.vx = Math.max(-15, Math.min(15, vx * 1.15));
-        body.vy = Math.max(-15, Math.min(15, vy * 1.15));
-        body.vrot = body.vx * 0.4;
+        const limit = floatModeRef.current ? 3.5 : 15;
+        body.vx = Math.max(-limit, Math.min(limit, vx * (floatModeRef.current ? 0.35 : 1.15)));
+        body.vy = Math.max(-limit, Math.min(limit, vy * (floatModeRef.current ? 0.35 : 1.15)));
+        body.vrot = body.vx * 0.35;
       }
       wakeLoop();
     };
@@ -672,7 +816,7 @@
                         ? 'border-[#A7F3D0]/70 bg-[#A7F3D0]/20 text-[var(--text)]'
                         : 'border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
-                    title="Toggle zero-gravity float mode"
+                    title="Toggle slow interior float mode"
                   >
                     {floatMode ? 'Float: On' : 'Float'}
                   </button>
@@ -808,7 +952,7 @@
                           width: `${c.r * 2}px`,
                           height: `${c.r * 2}px`,
                           transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`,
-                          filter: `drop-shadow(0 0 ${darkMode ? '10px' : '6px'} ${c.emotion.glow})`
+                          filter: `drop-shadow(0 0 ${darkMode ? '9px' : '5px'} ${c.emotion.glow})`
                         }}
                       >
                         <CharmSvg shape={resolvedShape} color={c.emotion.color} darkMode={darkMode} />
@@ -866,7 +1010,7 @@
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-serif text-2xl text-[var(--text)]">Drop in a feeling</h2>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{charms.length} / 28 charms in your jar</p>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{charms.length} / {MAX_CHARMS} charms in your jar</p>
                 </div>
               </div>
 
