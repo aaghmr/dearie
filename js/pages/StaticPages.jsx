@@ -1,6 +1,9 @@
 (() => {
   window.Dearie = window.Dearie || {};
 
+  const BRAND_LOGO_PATH =
+    'M16 25.5C15.9 21.8 17.5 18.8 20.5 16.5C23.8 14 26.5 14.5 26.5 17.2C26.5 20.2 22.8 21.6 18.6 19.6C14.8 17.8 12.6 13.8 13.2 9.4C13.6 6.8 14.8 5.5 16 5.5C17.2 5.5 18.4 6.8 18.8 9.4C19.4 13.8 17.2 17.8 13.4 19.6C9.2 21.6 5.5 20.2 5.5 17.2C5.5 14.5 8.2 14 11.5 16.5';
+
   const renderHome = (ctx) => {
     const { Icon, InteractiveMoodJar } = window.Dearie;
     const { darkMode, entries, user, isInstalled, handleInstallClick, openNewEntry, setAuthMode, navigate } = ctx;
@@ -541,13 +544,13 @@
         version: 'v1.7',
         badge: 'Latest',
         icon: 'Sparkles',
-        title: 'Glowy Pastel Moods, Gridline & Pen Cursor',
-        summary: 'Refreshed all 9 mood colors to be brighter and luminous, added a drifting homepage gridline, and introduced a zero-latency fountain pen cursor.',
+        title: 'Glowy Pastel Moods, Gridline, Brand Kit & Pen Cursor',
+        summary: 'Refreshed all 9 mood colors to be brighter and luminous, added a drifting homepage gridline, built-in Brand Kit, and zero-latency fountain pen cursor.',
         changes: [
           'Replaced the muted mood tones with a bright, glowy pastel palette (buttercup sunshine, mint seafoam, rose coral, cotton-candy pink, apricot peach, periwinkle lavender, sky blue, tangerine blush, and pearl cloud).',
           'Added soft luminous glow effects to Year in Pixels squares and turned the homepage Mood Jar orbs into glowing pastel glass marbles.',
           'Upgraded mood pills across the Dashboard, Journal cards, Editor, and Settings with crisp high-contrast glowing pastel styling in both light and dark themes.',
-          'Added a smoothly drifting subtle gridline backdrop on the homepage, a zero-latency pastel-green/red fountain pen cursor, a Resend-style glowing footer wordmark, live status pill, Brand Kit link, and Credits & Notice page.'
+          'Added a smoothly drifting subtle gridline backdrop on the homepage, a zero-latency pastel-green/red fountain pen cursor, a Resend-style glowing footer wordmark, live status pill, built-in Brand Kit (/brandkit), and Credits & Notice page.'
         ]
       },
       {
@@ -679,6 +682,537 @@
             Start writing
           </button>
         </div>
+      </div>
+    );
+  };
+
+  const renderBrandKit = (ctx) => {
+    const { showToast } = ctx;
+
+    const scrollToSection = (id) => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const copyText = (text, label) => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast(`Copied ${label}`))
+          .catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    };
+
+    const fallbackCopy = (text, label) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`Copied ${label}`);
+      } catch {
+        showToast('Unable to copy automatically.');
+      }
+    };
+
+    const triggerDownload = (url, filename) => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+
+    const buildIconSvg = (v, size = 1024) => {
+      const bgRect = v.bg ? `<rect width="32" height="32" rx="${v.rounded ? 8 : 0}" fill="${v.bg}" />` : '';
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" fill="none">${bgRect}<path d="${BRAND_LOGO_PATH}" stroke="${v.stroke}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none" /></svg>`;
+    };
+
+    const buildWordmarkSvg = (v, width = 2048, height = 720) => {
+      const bgRect = v.bg ? `<rect width="${width}" height="${height}" rx="64" fill="${v.bg}" />` : '';
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none">${bgRect}<g transform="translate(465, 224) scale(8.5)"><path d="${BRAND_LOGO_PATH}" stroke="${v.color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none" /></g><text x="790" y="438" fill="${v.color}" font-family="'Playfair Display', Georgia, serif" font-size="296" font-weight="500" letter-spacing="-6">dearie</text></svg>`;
+    };
+
+    const downloadSvg = (svgMarkup, filename) => {
+      const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, `${filename}.svg`);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast(`Saved ${filename}.svg`);
+    };
+
+    const downloadIconPng = (v) => {
+      const size = 1024;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const c2d = c.getContext('2d');
+
+      if (v.bg) {
+        const r = v.rounded ? size * 0.25 : 0;
+        c2d.beginPath();
+        c2d.moveTo(r, 0);
+        c2d.arcTo(size, 0, size, size, r);
+        c2d.arcTo(size, size, 0, size, r);
+        c2d.arcTo(0, size, 0, 0, r);
+        c2d.arcTo(0, 0, size, 0, r);
+        c2d.closePath();
+        c2d.fillStyle = v.bg;
+        c2d.fill();
+      }
+
+      c2d.save();
+      c2d.scale(size / 32, size / 32);
+      c2d.strokeStyle = v.stroke;
+      c2d.lineWidth = 2.1;
+      c2d.lineCap = 'round';
+      c2d.lineJoin = 'round';
+      c2d.stroke(new Path2D(BRAND_LOGO_PATH));
+      c2d.restore();
+
+      c.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, `${v.filename}.png`);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast(`Saved ${v.filename}.png (1024×1024)`);
+      }, 'image/png');
+    };
+
+    const downloadWordmarkPng = async (v) => {
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      } catch {}
+      const W = 2048;
+      const H = 720;
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const c2d = c.getContext('2d');
+
+      if (v.bg) {
+        const r = 64;
+        c2d.beginPath();
+        c2d.moveTo(r, 0);
+        c2d.arcTo(W, 0, W, H, r);
+        c2d.arcTo(W, H, 0, H, r);
+        c2d.arcTo(0, H, 0, 0, r);
+        c2d.arcTo(0, 0, W, 0, r);
+        c2d.closePath();
+        c2d.fillStyle = v.bg;
+        c2d.fill();
+      }
+
+      const fontSize = 296;
+      const iconSize = 264;
+      const gap = 58;
+      c2d.font = `500 ${fontSize}px "Playfair Display", Georgia, serif`;
+      const textW = c2d.measureText('dearie').width;
+      const startX = (W - (iconSize + gap + textW)) / 2;
+
+      c2d.save();
+      c2d.translate(startX, (H - iconSize) / 2);
+      c2d.scale(iconSize / 32, iconSize / 32);
+      c2d.strokeStyle = v.color;
+      c2d.lineWidth = 2.1;
+      c2d.lineCap = 'round';
+      c2d.lineJoin = 'round';
+      c2d.stroke(new Path2D(BRAND_LOGO_PATH));
+      c2d.restore();
+
+      c2d.fillStyle = v.color;
+      c2d.textAlign = 'left';
+      c2d.textBaseline = 'middle';
+      c2d.fillText('dearie', startX + iconSize + gap, H / 2 + 8);
+
+      c.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, `${v.filename}.png`);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast(`Saved ${v.filename}.png (2048×720)`);
+      }, 'image/png');
+    };
+
+    const ICON_VARIANTS = [
+      { id: 'icon-dark', title: 'Dark App Icon', subtitle: 'Obsidian (#0A0A0A)', bg: '#0A0A0A', stroke: '#F2F2F2', rounded: true, previewBg: 'bg-[#111113]', filename: 'dearie-icon-dark' },
+      { id: 'icon-light', title: 'Light App Icon', subtitle: 'Warm Ivory (#FAF8F4)', bg: '#FAF8F4', stroke: '#34312F', rounded: true, previewBg: 'bg-[#EAE6DF]', filename: 'dearie-icon-light' },
+      { id: 'emblem-white', title: 'White Emblem', subtitle: 'Transparent PNG / SVG', bg: null, stroke: '#F2F2F2', rounded: false, previewBg: 'checker-dark', filename: 'dearie-emblem-white' },
+      { id: 'emblem-dark', title: 'Charcoal Emblem', subtitle: 'Transparent PNG / SVG', bg: null, stroke: '#34312F', rounded: false, previewBg: 'checker-light', filename: 'dearie-emblem-charcoal' }
+    ];
+
+    const WORDMARK_VARIANTS = [
+      { id: 'wm-dark', title: 'Wordmark — Dark', subtitle: 'Social headers & dark hero', bg: '#0A0A0A', color: '#F2F2F2', previewBg: 'bg-[#0A0A0A]', filename: 'dearie-wordmark-dark' },
+      { id: 'wm-light', title: 'Wordmark — Light', subtitle: 'Warm ivory stationery banner', bg: '#FAF8F4', color: '#34312F', previewBg: 'bg-[#FAF8F4]', filename: 'dearie-wordmark-light' },
+      { id: 'wm-trans-white', title: 'Wordmark — White', subtitle: 'Transparent overlay on dark', bg: null, color: '#F2F2F2', previewBg: 'checker-dark', filename: 'dearie-wordmark-white-transparent' },
+      { id: 'wm-trans-dark', title: 'Wordmark — Charcoal', subtitle: 'Transparent overlay on light', bg: null, color: '#34312F', previewBg: 'checker-light', filename: 'dearie-wordmark-charcoal-transparent' }
+    ];
+
+    const CORE_COLORS = [
+      { name: 'Obsidian', role: 'Dark Canvas', hex: '#0A0A0A' },
+      { name: 'Charcoal', role: 'Dark Surface', hex: '#141414' },
+      { name: 'Warm Ivory', role: 'Light Canvas', hex: '#FAF8F4' },
+      { name: 'Linen', role: 'Light Surface', hex: '#F2EDE5' },
+      { name: 'Espresso', role: 'Primary Ink', hex: '#34312F' },
+      { name: 'Dusty Rose', role: 'Brand Accent', hex: '#DDBBB7' }
+    ];
+
+    const MOOD_COLORS = [
+      { name: 'Happy', hex: '#FFE382' },
+      { name: 'Peaceful', hex: '#A7F3D0' },
+      { name: 'Grateful', hex: '#FFB8C9' },
+      { name: 'Loved', hex: '#FFACE4' },
+      { name: 'Excited', hex: '#FFC48C' },
+      { name: 'Tired', hex: '#C9B6FF' },
+      { name: 'Sad', hex: '#A6DCFF' },
+      { name: 'Anxious', hex: '#FFAFA3' },
+      { name: 'Neutral', hex: '#DCE5F2' }
+    ];
+
+    return (
+      <div className="max-w-5xl mx-auto px-5 sm:px-8 py-14 sm:py-20 space-y-20">
+        {/* Hero Intro */}
+        <div className="space-y-8">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-muted)]">
+            <span className="w-2 h-2 rounded-full bg-[#A7F3D0]" style={{ boxShadow: '0 0 8px rgba(167,243,208,0.8)' }} />
+            <span>Official Brand Identity &amp; Media Assets</span>
+          </div>
+
+          <div className="max-w-3xl space-y-4">
+            <h1 className="font-serif text-4xl sm:text-6xl leading-[1.06] tracking-tight text-[var(--text)]">
+              The <span className="italic text-[#806E63] dark:text-[#DDBBB7]">dearie</span> brand kit.
+            </h1>
+            <p className="text-base sm:text-lg text-[var(--text-muted)] leading-relaxed max-w-2xl">
+              Everything you need to represent <strong className="font-medium text-[var(--text)]">dearie</strong> cleanly and consistently—high-resolution emblems, wordmarks, our stationery and glowy pastel palettes, typography, and usage guidelines.
+            </p>
+          </div>
+
+          {/* Quick Facts Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Name</p>
+              <p className="font-serif text-lg text-[var(--text)] mt-0.5">dearie</p>
+            </div>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Tagline</p>
+              <p className="text-xs text-[var(--text)] mt-1.5 leading-snug">A little space for your everything.</p>
+            </div>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">Display Font</p>
+              <p className="font-serif text-base text-[var(--text)] mt-1">Playfair Display</p>
+            </div>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <p className="text-[10px] uppercase tracking-widest text-[var(--text-muted)]">UI Font</p>
+              <p className="text-sm font-medium text-[var(--text)] mt-1.5">DM Sans</p>
+            </div>
+          </div>
+
+          {/* Section Jump Navigation */}
+          <nav aria-label="Brand kit sections" className="flex flex-wrap items-center gap-2 py-3 border-y border-[var(--border)] text-xs sm:text-sm">
+            {[
+              { id: 'brand-logos', label: '01 · Logos' },
+              { id: 'brand-colors', label: '02 · Colors' },
+              { id: 'brand-typography', label: '03 · Typography' },
+              { id: 'brand-guidelines', label: '04 · Guidelines' }
+            ].map((link) => (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => scrollToSection(link.id)}
+                className="px-3.5 py-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+              >
+                {link.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {/* 01. Logos & Wordmarks */}
+        <section id="brand-logos" className="scroll-mt-24 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">01 · Brand Marks</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Logos &amp; Wordmarks</h2>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm">
+              Download crisp 1024px / 2048px PNGs, infinite-scale SVGs, or copy raw SVG markup directly to your clipboard.
+            </p>
+          </div>
+
+          {/* Emblems & App Icons */}
+          <div className="space-y-4">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">App Icons &amp; Emblems · 1024 × 1024</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {ICON_VARIANTS.map((v) => (
+                <div key={v.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-3.5 transition hover:border-[#DDBBB7]/60">
+                  <div className={`aspect-square rounded-xl ${v.previewBg} border border-[var(--border)]/70 flex items-center justify-center p-6`}>
+                    <div
+                      className={`w-24 h-24 flex items-center justify-center ${v.bg ? 'shadow-xl rounded-[22px]' : ''}`}
+                      style={v.bg ? { background: v.bg } : undefined}
+                    >
+                      <svg width="74" height="74" viewBox="0 0 32 32" fill="none">
+                        <path d={BRAND_LOGO_PATH} stroke={v.stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div>
+                    <h4 className="font-serif text-base text-[var(--text)]">{v.title}</h4>
+                    <p className="text-[11px] text-[var(--text-muted)]">{v.subtitle}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-auto pt-1">
+                    <button
+                      type="button"
+                      onClick={() => downloadIconPng(v)}
+                      className="flex-1 px-3 py-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-[11px] font-medium hover:opacity-90 transition"
+                    >
+                      PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadSvg(buildIconSvg(v), v.filename)}
+                      className="px-3 py-1.5 rounded-full border border-[var(--border)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                    >
+                      SVG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyText(buildIconSvg(v, 32), `${v.title} SVG`)}
+                      className="px-2.5 py-1.5 rounded-full border border-[var(--border)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                      title="Copy SVG code"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Horizontal Wordmarks */}
+          <div className="space-y-4">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Full Horizontal Wordmarks · 2048 × 720</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {WORDMARK_VARIANTS.map((v) => (
+                <div key={v.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col gap-4 transition hover:border-[#DDBBB7]/60">
+                  <div className={`h-36 rounded-xl ${v.previewBg} border border-[var(--border)]/70 flex items-center justify-center px-6`}>
+                    <div className="inline-flex items-center gap-3" style={{ color: v.color }}>
+                      <svg width="42" height="42" viewBox="0 0 32 32" fill="none" className="shrink-0">
+                        <path d={BRAND_LOGO_PATH} stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span className="font-serif text-4xl sm:text-5xl lowercase tracking-tight font-medium leading-none">dearie</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h4 className="font-serif text-base text-[var(--text)]">{v.title}</h4>
+                      <p className="text-[11px] text-[var(--text-muted)]">{v.subtitle}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => downloadWordmarkPng(v)}
+                        className="px-3.5 py-1.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-[11px] font-medium hover:opacity-90 transition"
+                      >
+                        PNG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadSvg(buildWordmarkSvg(v), v.filename)}
+                        className="px-3 py-1.5 rounded-full border border-[var(--border)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                      >
+                        SVG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(buildWordmarkSvg(v), `${v.title} SVG`)}
+                        className="px-2.5 py-1.5 rounded-full border border-[var(--border)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-alt)] transition"
+                        title="Copy SVG code"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 02. Color System */}
+        <section id="brand-colors" className="scroll-mt-24 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">02 · Color System</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Stationery &amp; Glowy Pastels</h2>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm">
+              Click any color swatch below to instantly copy its HEX code.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Core Surfaces &amp; Ink</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+              {CORE_COLORS.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => copyText(c.hex, `${c.name} (${c.hex})`)}
+                  className="group text-left rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2.5 hover:border-[#DDBBB7]/70 transition focus:outline-none"
+                >
+                  <div
+                    className="h-16 w-full rounded-xl border border-black/10 dark:border-white/10 transition-transform duration-200 group-hover:scale-[1.02]"
+                    style={{ background: c.hex }}
+                  />
+                  <div>
+                    <p className="text-xs font-medium text-[var(--text)]">{c.name}</p>
+                    <p className="text-[10px] text-[var(--text-muted)]">{c.role}</p>
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] group-hover:text-[var(--text)] mt-1 transition">{c.hex}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Signature Glowy Pastel Moods</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              {MOOD_COLORS.map((m) => (
+                <button
+                  key={m.hex}
+                  type="button"
+                  onClick={() => copyText(m.hex, `${m.name} (${m.hex})`)}
+                  className="group text-left rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 flex items-center gap-3 hover:border-[#DDBBB7]/70 transition focus:outline-none"
+                >
+                  <span
+                    className="w-10 h-10 rounded-xl shrink-0 border border-white/40 transition-transform duration-200 group-hover:scale-105"
+                    style={{ background: m.hex, boxShadow: `0 0 14px ${m.hex}66` }}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--text)] truncate">{m.name}</p>
+                    <p className="text-[11px] font-mono text-[var(--text-muted)] group-hover:text-[var(--text)] transition">{m.hex}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 03. Typography */}
+        <section id="brand-typography" className="scroll-mt-24 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">03 · Typography</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Editorial &amp; Quiet</h2>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm">
+              We pair a classic literary serif for headlines and emotion with a clean, legible geometric sans for UI and writing.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-[11px] uppercase tracking-wider bg-[var(--surface-alt)] text-[var(--text-muted)]">Display &amp; Wordmark</span>
+                  <a href="https://fonts.google.com/specimen/Playfair+Display" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition">Google Fonts ↗</a>
+                </div>
+                <p className="font-serif text-6xl sm:text-7xl text-[var(--text)] tracking-tight leading-none">Aa</p>
+                <h3 className="font-serif text-2xl text-[var(--text)]">Playfair Display</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  Used for the lowercase <span className="font-serif text-[var(--text)]">dearie</span> wordmark, hero headings, diary titles, and italic quotes.
+                </p>
+              </div>
+              <div className="pt-5 border-t border-[var(--border)] space-y-1.5 font-serif text-sm text-[var(--text-muted)]">
+                <p className="text-[var(--text)] text-base">“Every day has a story, even the ordinary ones.”</p>
+                <p className="italic break-all">ABCDEFGHIJKLMNOPQRSTUVWXYZ · abcdefghijklmnopqrstuvwxyz · 0123456789</p>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-[11px] uppercase tracking-wider bg-[var(--surface-alt)] text-[var(--text-muted)]">Interface &amp; Body</span>
+                  <a href="https://fonts.google.com/specimen/DM+Sans" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition">Google Fonts ↗</a>
+                </div>
+                <p className="font-sans text-6xl sm:text-7xl font-medium text-[var(--text)] tracking-tight leading-none">Aa</p>
+                <h3 className="font-sans text-2xl font-medium text-[var(--text)]">DM Sans</h3>
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                  Used for navigation, buttons, labels, metadata, and long-form journal entries for calm readability on every screen.
+                </p>
+              </div>
+              <div className="pt-5 border-t border-[var(--border)] space-y-1.5 font-sans text-sm text-[var(--text-muted)]">
+                <p className="text-[var(--text)]">Free forever · End-to-end encrypted · Open source</p>
+                <p className="break-all">ABCDEFGHIJKLMNOPQRSTUVWXYZ · abcdefghijklmnopqrstuvwxyz · 0123456789</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 04. Usage Guidelines */}
+        <section id="brand-guidelines" className="scroll-mt-24 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#806E63] dark:text-[#DDBBB7]">04 · Guidelines</p>
+              <h2 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Keep it quiet &amp; clean</h2>
+            </div>
+            <p className="text-xs text-[var(--text-muted)] max-w-sm">
+              A few simple rules to keep the dearie mark crisp across press, social media, and partner pages.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 space-y-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-[#A7F3D0]/15 text-[#10B981] dark:text-[#A7F3D0] border border-[#A7F3D0]/40">
+                <span>✓</span>
+                <span>Do</span>
+              </div>
+              <ul className="space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#10B981] dark:text-[#A7F3D0] mt-0.5">•</span>
+                  <span>Always write the brand name in lowercase: <strong className="font-serif text-[var(--text)] font-medium">dearie</strong>.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#10B981] dark:text-[#A7F3D0] mt-0.5">•</span>
+                  <span>Leave generous breathing room (at least half the emblem's width) around the logo on all sides.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#10B981] dark:text-[#A7F3D0] mt-0.5">•</span>
+                  <span>Use the white mark on dark surfaces (<code className="text-xs">#0A0A0A</code>) and the charcoal mark on warm light surfaces (<code className="text-xs">#FAF8F4</code>).</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-7 space-y-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-[#FF6B7A]/15 text-[#E11D48] dark:text-[#FF8FA3] border border-[#FF6B7A]/40">
+                <span>✕</span>
+                <span>Don't</span>
+              </div>
+              <ul className="space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#E11D48] dark:text-[#FF8FA3] mt-0.5">•</span>
+                  <span>Don't capitalize or style the wordmark as <span className="line-through">DEARIE</span> or <span className="line-through">Dearie</span> in logos.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#E11D48] dark:text-[#FF8FA3] mt-0.5">•</span>
+                  <span>Don't stretch, skew, rotate, or add heavy drop-shadows or busy gradients to the emblem stroke.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="text-[#E11D48] dark:text-[#FF8FA3] mt-0.5">•</span>
+                  <span>Don't place the logo over cluttered photography or low-contrast backgrounds where the linework fades out.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
       </div>
     );
   };
@@ -940,6 +1474,7 @@
     renderPrompts,
     renderManual,
     renderChangelog,
+    renderBrandKit,
     renderLegal,
     renderCredits
   });
