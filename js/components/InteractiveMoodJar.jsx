@@ -7,7 +7,19 @@
     const containerRef = useRef(null);
     const bodiesRef = useRef([]);
     const orbElsRef = useRef({});
-    const dragRef = useRef({ id: null, offsetX: 0, offsetY: 0, lastX: 0, lastY: 0, vx: 0, vy: 0 });
+    const dragRef = useRef({
+      id: null,
+      offsetX: 0,
+      offsetY: 0,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      vx: 0,
+      vy: 0,
+      moved: false
+    });
+    const lastTouchTimeRef = useRef(0);
     const rafRef = useRef(null);
     const loopRunningRef = useRef(false);
     const settleFramesRef = useRef(0);
@@ -171,6 +183,14 @@
       wakeLoop();
     }, [wakeLoop]);
 
+    const removeMoodOrb = useCallback((orbId) => {
+      const nextBodies = bodiesRef.current.filter((b) => b.id !== orbId);
+      delete orbElsRef.current[orbId];
+      bodiesRef.current = nextBodies;
+      setOrbs(nextBodies.map((b) => ({ id: b.id, mood: b.mood, r: b.r })));
+      wakeLoop();
+    }, [wakeLoop]);
+
     const shakeJar = () => {
       bodiesRef.current.forEach((b) => {
         b.vx += (Math.random() - 0.5) * 14;
@@ -180,13 +200,11 @@
       wakeLoop();
     };
 
-    const resetJar = () => {
+    const clearJar = () => {
+      dragRef.current.id = null;
       bodiesRef.current = [];
       orbElsRef.current = {};
       setOrbs([]);
-      MOODS.slice(0, 5).forEach((m, i) => {
-        setTimeout(() => spawnMoodOrb(m, 55 + i * 44), i * 110);
-      });
     };
 
     useEffect(() => {
@@ -209,12 +227,14 @@
 
     const getPointerPos = (e) => {
       const rect = containerRef.current.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const touch = e.touches && e.touches[0];
+      const clientX = touch ? touch.clientX : e.clientX;
+      const clientY = touch ? touch.clientY : e.clientY;
       return { x: clientX - rect.left, y: clientY - rect.top };
     };
 
     const startDrag = (e, orbId) => {
+      if (!e.touches && Date.now() - lastTouchTimeRef.current < 500) return;
       e.stopPropagation();
       const body = bodiesRef.current.find((b) => b.id === orbId);
       if (!body) return;
@@ -223,10 +243,13 @@
         id: body.id,
         offsetX: pos.x - body.x,
         offsetY: pos.y - body.y,
+        startX: pos.x,
+        startY: pos.y,
         lastX: pos.x,
         lastY: pos.y,
         vx: 0,
-        vy: 0
+        vy: 0,
+        moved: false
       };
       wakeLoop();
     };
@@ -234,6 +257,13 @@
     const onMove = (e) => {
       if (!dragRef.current.id || !containerRef.current) return;
       const pos = getPointerPos(e);
+      if (!dragRef.current.moved) {
+        if (Math.hypot(pos.x - dragRef.current.startX, pos.y - dragRef.current.startY) > 6) {
+          dragRef.current.moved = true;
+        } else {
+          return;
+        }
+      }
       const body = bodiesRef.current.find((b) => b.id === dragRef.current.id);
       if (!body) return;
       const { w, h } = getBounds();
@@ -250,15 +280,25 @@
       syncOrbTransform(body);
     };
 
-    const endDrag = () => {
-      if (!dragRef.current.id) return;
-      const body = bodiesRef.current.find((b) => b.id === dragRef.current.id);
+    const endDrag = (isCancel = false) => {
+      const activeId = dragRef.current.id;
+      if (!activeId) return;
+      const wasMoved = dragRef.current.moved;
+      const vx = dragRef.current.vx;
+      const vy = dragRef.current.vy;
+      dragRef.current.id = null;
+
+      if (!isCancel && !wasMoved) {
+        removeMoodOrb(activeId);
+        return;
+      }
+
+      const body = bodiesRef.current.find((b) => b.id === activeId);
       if (body) {
-        body.vx = Math.max(-14, Math.min(14, dragRef.current.vx * 1.15));
-        body.vy = Math.max(-14, Math.min(14, dragRef.current.vy * 1.15));
+        body.vx = Math.max(-14, Math.min(14, vx * 1.15));
+        body.vy = Math.max(-14, Math.min(14, vy * 1.15));
         body.vrot = body.vx * 0.4;
       }
-      dragRef.current.id = null;
       wakeLoop();
     };
 
@@ -284,11 +324,11 @@
             </button>
             <button
               type="button"
-              onClick={resetJar}
+              onClick={clearJar}
               className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-alt)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition"
-              title="Reset jar"
+              title="Clear jar"
             >
-              Reset
+              Clear jar
             </button>
           </div>
         </div>
@@ -300,10 +340,17 @@
           <div
             ref={containerRef}
             onMouseMove={onMove}
-            onMouseUp={endDrag}
-            onMouseLeave={endDrag}
+            onMouseUp={() => endDrag(false)}
+            onMouseLeave={() => endDrag(true)}
             onTouchMove={onMove}
-            onTouchEnd={endDrag}
+            onTouchEnd={() => {
+              lastTouchTimeRef.current = Date.now();
+              endDrag(false);
+            }}
+            onTouchCancel={() => {
+              lastTouchTimeRef.current = Date.now();
+              endDrag(true);
+            }}
             className="relative w-full h-56 -mt-0.5 rounded-t-[2.2rem] rounded-b-[2.8rem] border-2 border-[var(--border)] overflow-hidden touch-pan-y"
             style={{
               backgroundColor: darkMode ? 'rgba(255,255,255,0.02)' : 'rgba(242,237,229,0.55)',
@@ -340,8 +387,7 @@
                   type="button"
                   onMouseDown={(e) => startDrag(e, orb.id)}
                   onTouchStart={(e) => startDrag(e, orb.id)}
-                  onDoubleClick={() => onPickMood(orb.mood)}
-                  title={`${orb.mood.label} — drag to toss`}
+                  title={`${orb.mood.label} — tap to remove · drag to toss`}
                   className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing will-change-transform touch-none"
                   style={{
                     width: `${orb.r * 2}px`,
@@ -380,7 +426,7 @@
         </div>
 
         <p className="text-center text-[11px] text-[var(--text-muted)]">
-          Tap a mood to drop it in · Drag &amp; toss inside the jar
+          Tap a mood to drop it in · Tap an orb to remove · Drag to toss
         </p>
       </div>
     );
