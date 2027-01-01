@@ -9,6 +9,8 @@
     const orbElsRef = useRef({});
     const dragRef = useRef({
       id: null,
+      pointerId: null,
+      pointerType: 'mouse',
       offsetX: 0,
       offsetY: 0,
       startX: 0,
@@ -19,7 +21,6 @@
       vy: 0,
       moved: false
     });
-    const lastTouchTimeRef = useRef(0);
     const rafRef = useRef(null);
     const loopRunningRef = useRef(false);
     const settleFramesRef = useRef(0);
@@ -27,14 +28,14 @@
 
     const getBounds = () => {
       const el = containerRef.current;
-      if (!el) return { w: 280, h: 210 };
+      if (!el || el.clientWidth < 40 || el.clientHeight < 40) return { w: 280, h: 224 };
       return { w: el.clientWidth, h: el.clientHeight };
     };
 
     const syncOrbTransform = (body) => {
       const el = orbElsRef.current[body.id];
       if (!el) return;
-      el.style.transform = `translate3d(${body.x - body.r}px, ${body.y - body.r}px, 0) rotate(${body.rot}deg)`;
+      el.style.transform = `translate3d(${(body.x - body.r).toFixed(2)}px, ${(body.y - body.r).toFixed(2)}px, 0) rotate(${body.rot.toFixed(1)}deg)`;
     };
 
     const startLoop = useCallback(() => {
@@ -44,104 +45,127 @@
       let lastTime = performance.now();
 
       const step = (now) => {
-        const dt = Math.min((now - lastTime) / 16.67, 2);
+        const dt = Math.min((now - lastTime) / 16.67, 1.5);
         lastTime = now;
         const { w, h } = getBounds();
         const bodies = bodiesRef.current;
-        const gravity = 0.42;
-        const damping = 0.72;
-        const friction = 0.96;
+        const count = bodies.length;
+        const pad = 6;
 
-        let maxSpeed = 0;
-
-        for (let i = 0; i < bodies.length; i++) {
+        for (let i = 0; i < count; i++) {
           const b = bodies[i];
-          if (dragRef.current.id === b.id) {
-            maxSpeed = 999;
-            continue;
-          }
+          b.prevX = b.x;
+          b.prevY = b.y;
+          if (dragRef.current.id === b.id) continue;
 
-          b.vy += gravity * dt;
+          b.vy += 0.38 * dt;
+          b.vx *= 0.985;
+          b.vy *= 0.992;
+          b.vrot *= 0.94;
           b.x += b.vx * dt;
           b.y += b.vy * dt;
           b.rot += b.vrot * dt;
-          b.vrot *= 0.985;
-
-          if (b.x - b.r < 6) {
-            b.x = 6 + b.r;
-            b.vx = Math.abs(b.vx) * damping;
-          } else if (b.x + b.r > w - 6) {
-            b.x = w - 6 - b.r;
-            b.vx = -Math.abs(b.vx) * damping;
-          }
-
-          if (b.y - b.r < 6) {
-            b.y = 6 + b.r;
-            b.vy = Math.abs(b.vy) * damping;
-          } else if (b.y + b.r > h - 6) {
-            b.y = h - 6 - b.r;
-            b.vy = -Math.abs(b.vy) * (Math.abs(b.vy) > 1.2 ? 0.5 : 0);
-            b.vx *= friction;
-            b.vrot *= 0.85;
-          }
-
-          const speed = Math.hypot(b.vx, b.vy) + Math.abs(b.vrot);
-          if (speed > maxSpeed) maxSpeed = speed;
         }
 
-        // Orb-to-orb soft collisions
-        for (let i = 0; i < bodies.length; i++) {
-          for (let j = i + 1; j < bodies.length; j++) {
+        for (let iter = 0; iter < 3; iter++) {
+          for (let i = 0; i < count; i++) {
             const a = bodies[i];
-            const b = bodies[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const dist = Math.hypot(dx, dy) || 0.001;
-            const minDist = a.r + b.r + 2;
-            if (dist < minDist) {
-              const overlap = (minDist - dist) * 0.5;
-              const nx = dx / dist;
-              const ny = dy / dist;
-              if (dragRef.current.id !== a.id) {
-                a.x -= nx * overlap;
-                a.y -= ny * overlap;
+            const aDragged = dragRef.current.id === a.id;
+            for (let j = i + 1; j < count; j++) {
+              const b = bodies[j];
+              const minDist = a.r + b.r + 1.5;
+              const dx = b.x - a.x;
+              if (dx > minDist || dx < -minDist) continue;
+              const dy = b.y - a.y;
+              if (dy > minDist || dy < -minDist) continue;
+              const distSq = dx * dx + dy * dy;
+              if (distSq >= minDist * minDist) continue;
+
+              const bDragged = dragRef.current.id === b.id;
+              const dist = distSq > 0.0001 ? Math.sqrt(distSq) : 0.001;
+              const nx = distSq > 0.0001 ? dx / dist : 0.7;
+              const ny = distSq > 0.0001 ? dy / dist : -0.7;
+              const overlap = minDist - dist;
+              if (overlap > 0.14) {
+                const corr = overlap * 0.48;
+                if (!aDragged && !bDragged) {
+                  a.x -= nx * corr;
+                  a.y -= ny * corr;
+                  b.x += nx * corr;
+                  b.y += ny * corr;
+                } else if (!aDragged) {
+                  a.x -= nx * overlap;
+                  a.y -= ny * overlap;
+                } else if (!bDragged) {
+                  b.x += nx * overlap;
+                  b.y += ny * overlap;
+                }
               }
-              if (dragRef.current.id !== b.id) {
-                b.x += nx * overlap;
-                b.y += ny * overlap;
+
+              if (iter === 0) {
+                const rvx = b.vx - a.vx;
+                const rvy = b.vy - a.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+                if (velAlongNormal < 0) {
+                  const restitution = Math.abs(velAlongNormal) > 2 ? 0.25 : 0;
+                  const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+                  if (!aDragged) {
+                    a.vx -= impulse * nx;
+                    a.vy -= impulse * ny;
+                  }
+                  if (!bDragged) {
+                    b.vx += impulse * nx;
+                    b.vy += impulse * ny;
+                  }
+                }
               }
-              const rvx = b.vx - a.vx;
-              const rvy = b.vy - a.vy;
-              const velAlongNormal = rvx * nx + rvy * ny;
-              if (velAlongNormal < 0) {
-                const impulse = -0.65 * velAlongNormal;
-                if (dragRef.current.id !== a.id) {
-                  a.vx -= impulse * nx;
-                  a.vy -= impulse * ny;
-                }
-                if (dragRef.current.id !== b.id) {
-                  b.vx += impulse * nx;
-                  b.vy += impulse * ny;
-                }
-                if (Math.abs(impulse) > 0.15) {
-                  maxSpeed = Math.max(maxSpeed, Math.abs(impulse));
-                }
+            }
+          }
+
+          for (let i = 0; i < count; i++) {
+            const b = bodies[i];
+            if (b.x - b.r < pad) {
+              b.x = pad + b.r;
+              if (iter === 0 && b.vx < 0) b.vx = -b.vx * 0.3;
+            } else if (b.x + b.r > w - pad) {
+              b.x = w - pad - b.r;
+              if (iter === 0 && b.vx > 0) b.vx = -b.vx * 0.3;
+            }
+            if (b.y - b.r < pad) {
+              b.y = pad + b.r;
+              if (iter === 0 && b.vy < 0) b.vy = -b.vy * 0.25;
+            } else if (b.y + b.r > h - pad) {
+              b.y = h - pad - b.r;
+              if (iter === 0) {
+                b.vy = b.vy > 2 ? -b.vy * 0.25 : 0;
+                b.vx *= 0.86;
+                b.vrot *= 0.8;
               }
             }
           }
         }
 
-        for (let i = 0; i < bodies.length; i++) {
-          syncOrbTransform(bodies[i]);
+        let maxMotion = 0;
+        for (let i = 0; i < count; i++) {
+          const b = bodies[i];
+          const moved = Math.hypot(b.x - b.prevX, b.y - b.prevY);
+          if (dragRef.current.id !== b.id && moved < 0.1 && Math.hypot(b.vx, b.vy) < 0.12) {
+            b.vx = 0;
+            b.vy = 0;
+            b.vrot = 0;
+          }
+          const m = dragRef.current.id === b.id ? 999 : moved + Math.abs(b.vrot) * 0.1;
+          if (m > maxMotion) maxMotion = m;
+          syncOrbTransform(b);
         }
 
-        if (bodies.length === 0 || (dragRef.current.id === null && maxSpeed < 0.08)) {
+        if (count === 0 || (dragRef.current.id === null && maxMotion < 0.1)) {
           settleFramesRef.current += 1;
         } else {
           settleFramesRef.current = 0;
         }
 
-        if (settleFramesRef.current >= 24) {
+        if (settleFramesRef.current >= 16) {
           loopRunningRef.current = false;
           rafRef.current = null;
           return;
@@ -161,17 +185,21 @@
     const spawnMoodOrb = useCallback((mood, customX = null) => {
       const { w } = getBounds();
       const r = 24;
-      const x = customX !== null ? Math.max(r + 6, Math.min(w - r - 6, customX)) : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
+      const x = customX !== null
+        ? Math.max(r + 6, Math.min(w - r - 6, customX))
+        : r + 24 + Math.random() * Math.max(40, w - r * 2 - 48);
       const body = {
         id: `${mood.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         mood,
         x,
         y: 26,
-        vx: (Math.random() - 0.5) * 3.5,
-        vy: 1.5,
+        prevX: x,
+        prevY: 26,
+        vx: (Math.random() - 0.5) * 3.0,
+        vy: 1.4,
         r,
         rot: (Math.random() - 0.5) * 24,
-        vrot: (Math.random() - 0.5) * 2.2
+        vrot: (Math.random() - 0.5) * 2.0
       };
       const nextBodies = [...bodiesRef.current.slice(-13), body];
       const keptIds = new Set(nextBodies.map((b) => b.id));
@@ -193,15 +221,16 @@
 
     const shakeJar = () => {
       bodiesRef.current.forEach((b) => {
-        b.vx += (Math.random() - 0.5) * 14;
-        b.vy -= 7 + Math.random() * 6;
-        b.vrot += (Math.random() - 0.5) * 10;
+        b.vx += (Math.random() - 0.5) * 11;
+        b.vy -= 6 + Math.random() * 5;
+        b.vrot += (Math.random() - 0.5) * 8;
       });
       wakeLoop();
     };
 
     const clearJar = () => {
       dragRef.current.id = null;
+      dragRef.current.pointerId = null;
       bodiesRef.current = [];
       orbElsRef.current = {};
       setOrbs([]);
@@ -227,20 +256,26 @@
 
     const getPointerPos = (e) => {
       const rect = containerRef.current.getBoundingClientRect();
-      const touch = e.touches && e.touches[0];
-      const clientX = touch ? touch.clientX : e.clientX;
-      const clientY = touch ? touch.clientY : e.clientY;
-      return { x: clientX - rect.left, y: clientY - rect.top };
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
 
-    const startDrag = (e, orbId) => {
-      if (!e.touches && Date.now() - lastTouchTimeRef.current < 500) return;
+    const handleOrbPointerDown = (e, orbId) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!containerRef.current) return;
       e.stopPropagation();
+
       const body = bodiesRef.current.find((b) => b.id === orbId);
       if (!body) return;
+
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+
       const pos = getPointerPos(e);
       dragRef.current = {
         id: body.id,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
         offsetX: pos.x - body.x,
         offsetY: pos.y - body.y,
         startX: pos.x,
@@ -254,18 +289,23 @@
       wakeLoop();
     };
 
-    const onMove = (e) => {
-      if (!dragRef.current.id || !containerRef.current) return;
+    const handleOrbPointerMove = (e) => {
+      if (!dragRef.current.id || dragRef.current.pointerId !== e.pointerId) return;
+      if (!containerRef.current) return;
+
       const pos = getPointerPos(e);
+      const moveThreshold = dragRef.current.pointerType === 'touch' ? 10 : 6;
       if (!dragRef.current.moved) {
-        if (Math.hypot(pos.x - dragRef.current.startX, pos.y - dragRef.current.startY) > 6) {
+        if (Math.hypot(pos.x - dragRef.current.startX, pos.y - dragRef.current.startY) > moveThreshold) {
           dragRef.current.moved = true;
         } else {
           return;
         }
       }
+
       const body = bodiesRef.current.find((b) => b.id === dragRef.current.id);
       if (!body) return;
+
       const { w, h } = getBounds();
       const vx = pos.x - dragRef.current.lastX;
       const vy = pos.y - dragRef.current.lastY;
@@ -280,13 +320,21 @@
       syncOrbTransform(body);
     };
 
-    const endDrag = (isCancel = false) => {
+    const handleOrbPointerUp = (e, isCancel = false) => {
+      if (!dragRef.current.id || dragRef.current.pointerId !== e.pointerId) return;
+
+      try {
+        if (e.currentTarget && e.currentTarget.hasPointerCapture && e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+
       const activeId = dragRef.current.id;
-      if (!activeId) return;
       const wasMoved = dragRef.current.moved;
       const vx = dragRef.current.vx;
       const vy = dragRef.current.vy;
       dragRef.current.id = null;
+      dragRef.current.pointerId = null;
 
       if (!isCancel && !wasMoved) {
         removeMoodOrb(activeId);
@@ -295,9 +343,9 @@
 
       const body = bodiesRef.current.find((b) => b.id === activeId);
       if (body) {
-        body.vx = Math.max(-14, Math.min(14, vx * 1.15));
-        body.vy = Math.max(-14, Math.min(14, vy * 1.15));
-        body.vrot = body.vx * 0.4;
+        body.vx = Math.max(-11, Math.min(11, vx * 0.9));
+        body.vy = Math.max(-11, Math.min(11, vy * 0.9));
+        body.vrot = body.vx * 0.35;
       }
       wakeLoop();
     };
@@ -339,20 +387,9 @@
 
           <div
             ref={containerRef}
-            onMouseMove={onMove}
-            onMouseUp={() => endDrag(false)}
-            onMouseLeave={() => endDrag(true)}
-            onTouchMove={onMove}
-            onTouchEnd={() => {
-              lastTouchTimeRef.current = Date.now();
-              endDrag(false);
-            }}
-            onTouchCancel={() => {
-              lastTouchTimeRef.current = Date.now();
-              endDrag(true);
-            }}
-            className="relative w-full h-56 -mt-0.5 rounded-t-[2.2rem] rounded-b-[2.8rem] border-2 border-[var(--border)] overflow-hidden touch-pan-y"
+            className="relative w-full h-56 -mt-0.5 rounded-t-[2.2rem] rounded-b-[2.8rem] border-2 border-[var(--border)] overflow-hidden"
             style={{
+              touchAction: 'pan-y',
               backgroundColor: darkMode ? 'rgba(255,255,255,0.02)' : 'rgba(242,237,229,0.55)',
               boxShadow: darkMode
                 ? 'inset 0 8px 24px rgba(0,0,0,0.45), inset 0 -10px 24px rgba(255,255,255,0.03)'
@@ -385,22 +422,25 @@
                     else delete orbElsRef.current[orb.id];
                   }}
                   type="button"
-                  onMouseDown={(e) => startDrag(e, orb.id)}
-                  onTouchStart={(e) => startDrag(e, orb.id)}
+                  onPointerDown={(e) => handleOrbPointerDown(e, orb.id)}
+                  onPointerMove={handleOrbPointerMove}
+                  onPointerUp={(e) => handleOrbPointerUp(e, false)}
+                  onPointerCancel={(e) => handleOrbPointerUp(e, true)}
                   title={`${orb.mood.label} — tap to remove · drag to toss`}
-                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing will-change-transform touch-none"
+                  className="mood-charm-btn absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing focus:outline-none"
                   style={{
+                    touchAction: 'none',
                     width: `${orb.r * 2}px`,
                     height: `${orb.r * 2}px`,
                     transform: `translate3d(${initX}px, ${initY}px, 0) rotate(${initRot}deg)`,
                     backgroundColor: orb.mood.color,
                     color: '#2F2B28',
                     boxShadow: darkMode
-                      ? `0 0 16px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.6)`
-                      : `0 4px 12px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.75)`
+                      ? `0 0 14px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.6)`
+                      : `0 4px 10px ${orb.mood.glow}, inset 0 2px 5px rgba(255, 255, 255, 0.75)`
                   }}
                 >
-                  <Icon name={orb.mood.icon} size={18} />
+                  <Icon name={orb.mood.icon} size={18} className="pointer-events-none" />
                 </button>
               );
             })}
