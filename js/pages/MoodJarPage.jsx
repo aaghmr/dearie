@@ -3,7 +3,7 @@
   window.Dearie = window.Dearie || {};
 
   const STUDIO_STORAGE_KEY = 'dearie_moodjar_studio_v1';
-  const MAX_CHARMS = 65;
+  const MAX_CHARMS = 28;
 
   const EMOTIONS = [
     // Bright & Positive (6 unique pastel colors & 6 unique shapes)
@@ -353,11 +353,10 @@
             }
           } else {
             b.vy += 0.36 * dt;
-            b.vx *= 0.988;
-            b.vy *= 0.994;
-            b.vrot *= 0.95;
+            b.vx *= 0.985;
+            b.vy *= 0.992;
+            b.vrot *= 0.94;
 
-            // Clamp velocity so piles can never gain runaway energy
             if (b.vx > 11) b.vx = 11;
             else if (b.vx < -11) b.vx = -11;
             if (b.vy > 12) b.vy = 12;
@@ -369,7 +368,7 @@
           b.rot += b.vrot * dt;
         }
 
-        // 2. Multi-pass positional relaxation + wall clamping inside each pass (eliminates supernova jitter)
+        // 2. Multi-pass positional relaxation + wall clamping inside each pass
         const iterations = isFloat ? 2 : 4;
         for (let iter = 0; iter < iterations; iter++) {
           for (let i = 0; i < count; i++) {
@@ -401,8 +400,7 @@
               }
 
               const overlap = minDist - dist;
-              // Tiny slop prevents resting neighbors from micro-vibrating
-              if (overlap > 0.12) {
+              if (overlap > 0.14) {
                 const corr = overlap * 0.48;
                 if (!aDragged && !bDragged) {
                   a.x -= nx * corr;
@@ -418,7 +416,6 @@
                 }
               }
 
-              // Resolve velocity impulse only on first pass with low/zero bounce when resting
               if (iter === 0) {
                 const rvx = b.vx - a.vx;
                 const rvy = b.vy - a.vy;
@@ -427,7 +424,7 @@
                   const restitution = isFloat
                     ? 0.2
                     : Math.abs(velAlongNormal) > 2.2
-                      ? 0.22
+                      ? 0.2
                       : 0;
                   const impulse = -(1 + restitution) * velAlongNormal * 0.5;
                   if (!aDragged) {
@@ -439,11 +436,10 @@
                     b.vy += impulse * ny;
                   }
 
-                  // Subtle tangential friction helps stacked piles come to rest cleanly
                   const tx = -ny;
                   const ty = nx;
                   const velTangent = rvx * tx + rvy * ty;
-                  const frictionImp = velTangent * 0.06;
+                  const frictionImp = velTangent * 0.08;
                   if (!aDragged) {
                     a.vx += frictionImp * tx;
                     a.vy += frictionImp * ty;
@@ -457,15 +453,14 @@
             }
           }
 
-          // Clamp all charms inside jar walls on every iteration
           for (let i = 0; i < count; i++) {
             const b = bodies[i];
             if (b.x - b.r < pad) {
               b.x = pad + b.r;
-              if (iter === 0 && b.vx < 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.25);
+              if (iter === 0 && b.vx < 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.22);
             } else if (b.x + b.r > w - pad) {
               b.x = w - pad - b.r;
-              if (iter === 0 && b.vx > 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.25);
+              if (iter === 0 && b.vx > 0) b.vx = -b.vx * (isFloat ? 0.5 : 0.22);
             }
 
             if (b.y - b.r < pad) {
@@ -477,9 +472,9 @@
                 if (isFloat) {
                   if (b.vy > 0) b.vy = -b.vy * 0.5;
                 } else {
-                  b.vy = b.vy > 2.2 ? -b.vy * 0.22 : 0;
-                  b.vx *= 0.86;
-                  b.vrot *= 0.8;
+                  b.vy = b.vy > 2.2 ? -b.vy * 0.2 : 0;
+                  b.vx *= 0.84;
+                  b.vrot *= 0.78;
                 }
               }
             }
@@ -494,12 +489,12 @@
 
           if (!isFloat && dragRef.current.id !== b.id) {
             const spd = Math.hypot(b.vx, b.vy);
-            if (moved < 0.22 && spd < 0.45) {
-              b.vx *= 0.55;
-              b.vy *= 0.55;
-              b.vrot *= 0.55;
+            if (moved < 0.3 && spd < 0.55) {
+              b.vx *= 0.5;
+              b.vy *= 0.5;
+              b.vrot *= 0.5;
             }
-            if (moved < 0.05 && spd < 0.06) {
+            if (moved < 0.08 && spd < 0.1) {
               b.vx = 0;
               b.vy = 0;
               b.vrot = 0;
@@ -511,13 +506,13 @@
           syncTransform(b);
         }
 
-        if (!isFloat && (count === 0 || (dragRef.current.id === null && maxMotion < 0.09))) {
+        if (!isFloat && (count === 0 || (dragRef.current.id === null && maxMotion < 0.1))) {
           settleFramesRef.current += 1;
         } else {
           settleFramesRef.current = 0;
         }
 
-        if (!isFloat && settleFramesRef.current >= 18) {
+        if (!isFloat && settleFramesRef.current >= 16) {
           loopRunningRef.current = false;
           rafRef.current = null;
           return;
@@ -534,11 +529,11 @@
       startLoop();
     }, [startLoop]);
 
-    const spawnCharm = useCallback((emotion, customX = null, customY = 24) => {
+    const spawnCharm = useCallback((emotion, customX = null, customY = 30) => {
       const { w } = getBounds();
-      const r = 16 + Math.floor(Math.random() * 3); // 16–18px radius (32–36px charms) so 65 fill cleanly
-      const slot = spawnSlotRef.current++ % 5;
-      const spreadX = r + 22 + ((slot + 0.5) / 5) * Math.max(40, w - r * 2 - 44) + (Math.random() - 0.5) * 16;
+      const r = 25 + Math.floor(Math.random() * 4); // Big, chunky 50–56px charms so 28 fill the jar nicely
+      const slot = spawnSlotRef.current++ % 4;
+      const spreadX = r + 20 + ((slot + 0.5) / 4) * Math.max(40, w - r * 2 - 40) + (Math.random() - 0.5) * 14;
       const x =
         customX !== null
           ? Math.max(r + 10, Math.min(w - r - 10, customX))
@@ -548,9 +543,9 @@
         id: `${emotion.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         emotion,
         x,
-        y: isFloat ? 44 : customY,
+        y: isFloat ? 48 : customY,
         prevX: x,
-        prevY: isFloat ? 44 : customY,
+        prevY: isFloat ? 48 : customY,
         vx: (Math.random() - 0.5) * (isFloat ? 0.9 : 2.2),
         vy: isFloat ? 0.45 : 1.2,
         r,
@@ -641,12 +636,12 @@
           : [EMOTION_MAP.joyful, EMOTION_MAP.peaceful, EMOTION_MAP.grateful, EMOTION_MAP.cozy];
 
       const timers = initialEmotions.map((em, i) =>
-        setTimeout(() => spawnCharm(em, 56 + (i % 6) * 42, 26), Math.min(i * 35, 750))
+        setTimeout(() => spawnCharm(em, 65 + (i % 4) * 58, 32), Math.min(i * 55, 700))
       );
 
       const readyTimer = setTimeout(() => {
         hydratedRef.current = true;
-      }, Math.min(initialEmotions.length * 35, 750) + 120);
+      }, Math.min(initialEmotions.length * 55, 700) + 120);
 
       const handleResize = () => wakeLoop();
       window.addEventListener('resize', handleResize);
@@ -1000,7 +995,7 @@
                     </div>
                   ))}
 
-                  {/* Zero-filter GPU-accelerated Emotion Charms */}
+                  {/* Big, Crisp, Zero-Filter Emotion Charms */}
                   {charms.map((c) => {
                     const body = bodiesRef.current.find((b) => b.id === c.id);
                     const initX = body ? body.x - c.r : 0;
