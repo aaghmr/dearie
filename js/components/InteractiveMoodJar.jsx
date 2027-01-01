@@ -304,7 +304,7 @@
             onMouseLeave={endDrag}
             onTouchMove={onMove}
             onTouchEnd={endDrag}
-            className="relative w-full h-56 -mt-0.5 rounded-t-[2.2rem] rounded-b-[2.8rem] border-2 border-[var(--border)] overflow-hidden touch-none"
+            className="relative w-full h-56 -mt-0.5 rounded-t-[2.2rem] rounded-b-[2.8rem] border-2 border-[var(--border)] overflow-hidden touch-pan-y"
             style={{
               backgroundColor: darkMode ? 'rgba(255,255,255,0.02)' : 'rgba(242,237,229,0.55)',
               boxShadow: darkMode
@@ -342,7 +342,7 @@
                   onTouchStart={(e) => startDrag(e, orb.id)}
                   onDoubleClick={() => onPickMood(orb.mood)}
                   title={`${orb.mood.label} — drag to toss`}
-                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing will-change-transform"
+                  className="absolute top-0 left-0 flex items-center justify-center rounded-full border border-white/50 cursor-grab active:cursor-grabbing will-change-transform touch-none"
                   style={{
                     width: `${orb.r * 2}px`,
                     height: `${orb.r * 2}px`,
