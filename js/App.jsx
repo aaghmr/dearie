@@ -70,7 +70,6 @@
           ctx2d.drawImage(img, 0, 0, width, height);
 
           let dataUrl = canvas.toDataURL('image/jpeg', quality);
-          // Second pass if still unusually large (> 450KB base64)
           if (dataUrl.length > 600000) {
             dataUrl = canvas.toDataURL('image/jpeg', 0.62);
           }
@@ -293,7 +292,7 @@
     const registerDataRef = useRef(DEFAULT_REGISTER);
     const [activeEntryId, setActiveEntryId] = useState(null);
 
-    // Sequential save queue & sync error tracking (prevents race conditions & silent data loss)
+    // Sequential save queue & sync error tracking
     const pendingVaultRef = useRef(null);
     const vaultSyncingRef = useRef(false);
     const unsyncedCloudRef = useRef(null);
@@ -496,6 +495,10 @@
         setAuthUsernameStatus({ status: 'invalid', text: 'Usernames cannot contain spaces.' });
         return;
       }
+      if (cleaned.length < 2 || cleaned.length > 32) {
+        setAuthUsernameStatus({ status: 'invalid', text: 'Usernames must be 2–32 characters.' });
+        return;
+      }
       if (!Cloud || !Cloud.isEnabled()) {
         setAuthUsernameStatus(checkUsernameLocal(cleaned, ''));
         return;
@@ -529,6 +532,10 @@
       }
       if (/\s/.test(cleaned)) {
         setSettingsUsernameStatus({ status: 'invalid', text: 'Usernames cannot contain spaces.' });
+        return;
+      }
+      if (cleaned.length < 2 || cleaned.length > 32) {
+        setSettingsUsernameStatus({ status: 'invalid', text: 'Usernames must be 2–32 characters.' });
         return;
       }
       if (exclude && cleaned === exclude) {
@@ -771,7 +778,7 @@
             continue;
           }
 
-          // 1. Save locally (catch QuotaExceededError instead of silently ignoring!)
+          // 1. Save locally (catch QuotaExceededError instead of silently ignoring)
           let localSaved = true;
           try {
             localStorage.setItem(storageKey, serialized);
@@ -821,6 +828,7 @@
                   setSaveStatus('All changes saved.');
                 }
               } else {
+                const isTooLarge = res && res.error === 'too_large';
                 unsyncedCloudRef.current = {
                   userKey: job.userKey,
                   authHash: job.authHash,
@@ -828,10 +836,14 @@
                 };
                 if (localSaved) {
                   setSyncState('error');
-                  setSaveStatus('Sync failed — Retry');
+                  setSaveStatus(isTooLarge ? 'Cloud limit (5MB) — Remove a photo' : 'Sync failed — Retry');
                   if (Date.now() - lastSyncToastRef.current > 8000) {
                     lastSyncToastRef.current = Date.now();
-                    showToast('Saved locally, but cloud sync failed. Tap Retry to sync.');
+                    showToast(
+                      isTooLarge
+                        ? 'Your vault reached the 5 MB cloud limit. Remove a photo or export a JSON backup.'
+                        : 'Saved locally, but cloud sync failed. Tap Retry to sync.'
+                    );
                   }
                 }
               }
@@ -878,7 +890,6 @@
         return;
       }
 
-      // If we already have an unsynced encrypted blob, push it directly; otherwise re-queue current vault
       const pending = unsyncedCloudRef.current;
       if (!pending) {
         persistVault(entriesRef.current, registerDataRef.current);
@@ -899,9 +910,16 @@
         setSaveStatus('All changes saved.');
         showToast(silent ? 'Back online · Changes synced to cloud.' : 'Synced to cloud.');
       } else {
+        const isTooLarge = res && res.error === 'too_large';
         setSyncState('error');
-        setSaveStatus('Sync failed — Retry');
-        if (!silent) showToast('Cloud sync failed again. Your changes are still safe locally.');
+        setSaveStatus(isTooLarge ? 'Cloud limit (5MB) — Remove a photo' : 'Sync failed — Retry');
+        if (!silent) {
+          showToast(
+            isTooLarge
+              ? 'Your vault is over the 5 MB cloud limit. Remove a photo to sync.'
+              : 'Cloud sync failed again. Your changes are still safe locally.'
+          );
+        }
       }
     }, [user, isLocked, Cloud, persistVault, showToast]);
 
@@ -990,6 +1008,7 @@
         });
     }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
+    // Authenticated 2-step cloud login & hardened signup
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
       setAuthMessage('');
@@ -1011,6 +1030,15 @@
 
       try {
         if (authMode === 'signup') {
+          if (username.length < 2 || username.length > 32) {
+            setAuthMessage('Usernames must be between 2 and 32 characters.');
+            return;
+          }
+          if (!authPassword || authPassword.length < 8) {
+            setAuthMessage('Please choose a password with at least 8 characters to protect your diary.');
+            return;
+          }
+
           const salt = E2EE.generateSalt();
           const derivedKey = await E2EE.deriveKey(authPassword, salt);
           const verifier = await E2EE.createVerifier(derivedKey);
@@ -1019,7 +1047,7 @@
             { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
             derivedKey
           );
-          const displayName = authName.trim() || username;
+          const displayName = (authName.trim() || username).slice(0, 60);
 
           if (cloudEnabled) {
             const res = await Cloud.signup({
@@ -1033,6 +1061,8 @@
             if (!res.ok) {
               if (res.error === 'taken') {
                 setAuthMessage('That username is already taken. Please choose a different one.');
+              } else if (res.error === 'invalid_username') {
+                setAuthMessage('Usernames must be 2–32 characters with no spaces.');
               } else {
                 setAuthMessage('Could not reach cloud sync. Please check your internet and try again.');
               }
@@ -1060,43 +1090,54 @@
           return;
         }
 
+        // 2-STEP AUTHENTICATED CLOUD LOGIN (salt -> authHash -> verified login)
         if (cloudEnabled) {
-          const cloudRes = await Cloud.getAccount(username);
-          if (cloudRes.ok) {
-            const derivedKey = await E2EE.deriveKey(authPassword, cloudRes.salt);
-            const ok = await E2EE.verifyKey(cloudRes.verifier, derivedKey);
-            if (!ok) {
+          const saltRes = await Cloud.getSalt(username);
+          if (saltRes.ok && saltRes.salt) {
+            const authHash = await E2EE.deriveAuthHash(authPassword, saltRes.salt);
+            const cloudRes = await Cloud.login({ username, authHash });
+            if (cloudRes.ok) {
+              const derivedKey = await E2EE.deriveKey(authPassword, cloudRes.salt);
+              const ok = await E2EE.verifyKey(cloudRes.verifier, derivedKey);
+              if (!ok) {
+                setAuthMessage('Incorrect username or password. Please try again.');
+                return;
+              }
+              encryptionKeyRef.current = derivedKey;
+              authHashRef.current = authHash;
+
+              upsertLocalUser({
+                name: cloudRes.name,
+                username: cloudRes.username,
+                salt: cloudRes.salt,
+                verifier: cloudRes.verifier
+              });
+              if (cloudRes.encrypted_entries) {
+                try {
+                  localStorage.setItem(
+                    `${STORAGE_KEYS.ENTRIES_PREFIX}${cloudRes.username}`,
+                    cloudRes.encrypted_entries
+                  );
+                } catch {}
+              }
+              localStorage.setItem(
+                STORAGE_KEYS.CURRENT_USER,
+                JSON.stringify({ name: cloudRes.name, username: cloudRes.username })
+              );
+              setUser({ name: cloudRes.name, username: cloudRes.username });
+              setIsLocked(false);
+              setAuthPassword('');
+              navigate('dashboard');
+              return;
+            }
+            if (cloudRes.error === 'unauthorized') {
               setAuthMessage('Incorrect username or password. Please try again.');
               return;
             }
-            const authHash = await E2EE.deriveAuthHash(authPassword, cloudRes.salt);
-            encryptionKeyRef.current = derivedKey;
-            authHashRef.current = authHash;
-
-            upsertLocalUser({
-              name: cloudRes.name,
-              username: cloudRes.username,
-              salt: cloudRes.salt,
-              verifier: cloudRes.verifier
-            });
-            if (cloudRes.encrypted_entries) {
-              localStorage.setItem(
-                `${STORAGE_KEYS.ENTRIES_PREFIX}${cloudRes.username}`,
-                cloudRes.encrypted_entries
-              );
-            }
-            localStorage.setItem(
-              STORAGE_KEYS.CURRENT_USER,
-              JSON.stringify({ name: cloudRes.name, username: cloudRes.username })
-            );
-            setUser({ name: cloudRes.name, username: cloudRes.username });
-            setIsLocked(false);
-            setAuthPassword('');
-            navigate('dashboard');
-            return;
           }
         }
 
+        // Offline fallback or legacy local-only account migration
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const found = users.find((u) => (u.username || u.email || '').toLowerCase() === username);
         if (!found) {
@@ -1189,10 +1230,17 @@
         let record = null;
         let cloudEncrypted = null;
         if (cloudEnabled) {
-          const cloudRes = await Cloud.getAccount(userKey);
-          if (cloudRes.ok) {
-            record = cloudRes;
-            cloudEncrypted = cloudRes.encrypted_entries || null;
+          const saltRes = await Cloud.getSalt(userKey);
+          if (saltRes.ok && saltRes.salt) {
+            const candidateHash = await E2EE.deriveAuthHash(unlockPassword, saltRes.salt);
+            const cloudRes = await Cloud.login({ username: userKey, authHash: candidateHash });
+            if (cloudRes.ok) {
+              record = cloudRes;
+              cloudEncrypted = cloudRes.encrypted_entries || null;
+            } else if (cloudRes.error === 'unauthorized') {
+              setUnlockError('Incorrect password. Please try again.');
+              return;
+            }
           }
         }
 
@@ -1285,7 +1333,8 @@
 
     const handleNameChange = (newName) => {
       if (!user) return;
-      const updatedUser = { ...user, name: newName };
+      const safeName = newName.slice(0, 60);
+      const updatedUser = { ...user, name: safeName };
       setUser(updatedUser);
       const currentKey = (user.username || user.email || '').toLowerCase();
       try {
@@ -1293,7 +1342,7 @@
         const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
         const updatedUsers = users.map((u) =>
           (u.username || u.email || '').toLowerCase() === currentKey
-            ? { ...u, name: newName }
+            ? { ...u, name: safeName }
             : u
         );
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(updatedUsers));
@@ -1305,7 +1354,7 @@
           Cloud.updateProfile({
             username: currentKey,
             authHash: authHashRef.current,
-            newName: newName.trim() || currentKey
+            newName: safeName.trim() || currentKey
           });
         }, 500);
       }
@@ -1324,6 +1373,10 @@
         setSettingsUsernameMsg('Usernames cannot contain spaces.');
         return;
       }
+      if (nextUsername.length < 2 || nextUsername.length > 32) {
+        setSettingsUsernameMsg('Usernames must be between 2 and 32 characters.');
+        return;
+      }
       if (nextUsername === currentKey) {
         setSettingsUsernameMsg('That is already your current username.');
         return;
@@ -1339,6 +1392,8 @@
           if (!res.ok) {
             if (res.error === 'taken') {
               setSettingsUsernameMsg('That username is already taken. Please choose another.');
+            } else if (res.error === 'invalid_username') {
+              setSettingsUsernameMsg('Usernames must be 2–32 characters with no spaces.');
             } else {
               setSettingsUsernameMsg('Unable to update username in the cloud. Please try again.');
             }
@@ -1831,7 +1886,6 @@
       }
     };
 
-    // Compress uploaded photos before storing in the encrypted vault
     const handleImageUpload = async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
