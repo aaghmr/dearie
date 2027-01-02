@@ -1,6 +1,25 @@
 (() => {
   window.Dearie = window.Dearie || {};
 
+  const getPasswordStrength = (pw = '') => {
+    if (!pw) return null;
+    if (pw.length < 8) {
+      return { level: 1, label: 'At least 8 characters required', color: '#B56E68', pct: 24 };
+    }
+    let score = 1;
+    if (pw.length >= 10) score += 1;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+    if (/[0-9]/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score += 1;
+
+    if (score <= 2) {
+      return { level: 2, label: 'Fair password', color: '#FFE382', pct: 55 };
+    }
+    if (score === 3) {
+      return { level: 3, label: 'Good password', color: '#A7F3D0', pct: 80 };
+    }
+    return { level: 4, label: 'Strong password', color: '#6EE7B7', pct: 100 };
+  };
+
   const renderUnlock = (ctx) => {
     const { Icon } = window.Dearie;
     const {
@@ -93,6 +112,8 @@
       handleAuthSubmit
     } = ctx;
 
+    const strength = authMode === 'signup' ? getPasswordStrength(authPassword) : null;
+
     return (
       <div className="max-w-md mx-auto px-5 py-16 sm:py-24">
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm space-y-6">
@@ -109,7 +130,14 @@
             {authMode === 'signup' && (
               <div>
                 <label className="block text-xs uppercase tracking-wider text-[var(--text-muted)] mb-1.5">Your name</label>
-                <input type="text" value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Clara" className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]" />
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                  placeholder="Clara"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]"
+                />
               </div>
             )}
             <div>
@@ -117,6 +145,8 @@
               <input
                 type="text"
                 required
+                minLength={authMode === 'signup' ? 2 : undefined}
+                maxLength={32}
                 value={authUsername}
                 onChange={(e) => setAuthUsername(e.target.value)}
                 placeholder="your_username"
@@ -153,12 +183,13 @@
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    minLength={authMode === 'signup' ? 8 : undefined}
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck="false"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder={authMode === 'signup' ? 'At least 8 characters' : '••••••••'}
                     className="w-full px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7] pr-10"
                   />
                   <button
@@ -170,6 +201,17 @@
                     <Icon name={showPassword ? 'EyeOff' : 'Eye'} size={15} />
                   </button>
                 </div>
+                {authMode === 'signup' && strength && (
+                  <div className="mt-2 space-y-1">
+                    <div className="h-1.5 w-full rounded-full bg-[var(--surface-alt)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${strength.pct}%`, backgroundColor: strength.color }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)]">{strength.label}</p>
+                  </div>
+                )}
               </div>
             )}
             {authMode === 'signup' && (
