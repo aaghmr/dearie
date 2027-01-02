@@ -6,23 +6,29 @@
   <title>dearie — Free, End-to-End Encrypted Digital Journal &amp; Mood Jar</title>
 
   <!-- Primary SEO Meta Tags -->
-  <meta name="description" content="dearie is a quiet, free, end-to-end encrypted digital journal and interactive Mood Jar. Write, speak with Voice-to-Text, track your Year in Pixels, and sync privately across phone and desktop." />
-  <meta name="keywords" content="dearie, digital journal, private diary, encrypted journal, mood jar, year in pixels, voice journaling, free online diary" />
+  <meta name="description" content="dearie is a quiet, free, end-to-end encrypted digital journal and interactive Mood Jar. Write, speak with Voice-to-Text, track your Year in Pixels, manage your Register, and sync privately across phone and desktop." />
+  <meta name="keywords" content="dearie, digital journal, private diary, encrypted journal, mood jar, year in pixels, voice journaling, expense register, free online diary" />
   <meta name="author" content="aayaam" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://dearie.xyz/" />
 
-  <!-- Open Graph / Social Link Previews -->
+  <!-- Open Graph / Social Link Previews (Discord, WhatsApp, iMessage, LinkedIn) -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dearie.xyz/" />
   <meta property="og:site_name" content="dearie" />
   <meta property="og:title" content="dearie — A little space for your everything" />
-  <meta property="og:description" content="A quiet, free, end-to-end encrypted digital diary with Voice-to-Text, an interactive Mood Jar, and Year in Pixels." />
+  <meta property="og:description" content="A quiet, free, end-to-end encrypted digital diary with Voice-to-Text, an interactive Mood Jar, Year in Pixels, and a private Register." />
+  <meta property="og:image" content="https://dearie.xyz/og-banner.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta property="og:image:alt" content="dearie — A little space for your everything" />
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://dearie.xyz/" />
   <meta name="twitter:title" content="dearie — A little space for your everything" />
-  <meta name="twitter:description" content="A quiet, free, end-to-end encrypted digital diary with Voice-to-Text, an interactive Mood Jar, and Year in Pixels." />
+  <meta name="twitter:description" content="A quiet, free, end-to-end encrypted digital diary with Voice-to-Text, an interactive Mood Jar, Year in Pixels, and a private Register." />
+  <meta name="twitter:image" content="https://dearie.xyz/og-banner.png" />
 
   <!-- Google Structured Data (WebApplication Schema) -->
   <script type="application/ld+json">
@@ -31,7 +37,8 @@
     "@type": "WebApplication",
     "name": "dearie",
     "url": "https://dearie.xyz",
-    "description": "A quiet, free, end-to-end encrypted digital journal for your thoughts, feelings, Voice-to-Text entries, interactive Mood Jar, and Year in Pixels.",
+    "image": "https://dearie.xyz/og-banner.png",
+    "description": "A quiet, free, end-to-end encrypted digital journal for your thoughts, feelings, Voice-to-Text entries, interactive Mood Jar, Year in Pixels, and private Register.",
     "applicationCategory": "LifestyleApplication",
     "operatingSystem": "Web, iOS, Android, Windows, macOS",
     "offers": {
@@ -42,9 +49,42 @@
   }
   </script>
 
-  <!-- Fonts -->
+  <!-- Early Theme Detection (prevents flash before React mounts) -->
+  <script>
+    try {
+      var t = localStorage.getItem('dearie_theme') === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-boot-theme', t);
+    } catch (e) {
+      document.documentElement.setAttribute('data-boot-theme', 'dark');
+    }
+  </script>
+  <style>
+    html[data-boot-theme="dark"], html[data-boot-theme="dark"] body { background-color: #0A0A0A; color: #F2F2F2; }
+    html[data-boot-theme="light"], html[data-boot-theme="light"] body { background-color: #FAF8F4; color: #34312F; }
+    #dearie-boot {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+    @keyframes dearieBootPulse {
+      0%, 100% { opacity: 0.45; transform: scale(0.98); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+    #dearie-boot svg { animation: dearieBootPulse 1.8s ease-in-out infinite; }
+  </style>
+
+  <!-- Preconnect to Fonts & Pinned CDNs for Faster First Paint -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+
+  <!-- Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
 
   <!-- Custom SVG Favicon -->
@@ -60,8 +100,8 @@
   <!-- Styles -->
   <link rel="stylesheet" href="/styles.css" />
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pinned Tailwind CSS Play CDN (v3.4.17) -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -76,24 +116,32 @@
     };
   </script>
 
-  <!-- React & Babel Standalone -->
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Pinned React 18.3.1 & Babel Standalone 7.26.5 -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.5/babel.min.js" crossorigin="anonymous"></script>
 
-  <!-- Lucide Icons (UMD) -->
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Pinned Lucide Icons (v0.469.0 UMD) -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
 
-  <!-- Supabase Client (for encrypted cross-device sync) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Pinned Supabase Client (v2.49.1) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1" crossorigin="anonymous"></script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <!-- Instant theme-aware boot splash (automatically replaced the moment React mounts) -->
+    <div id="dearie-boot" aria-label="Loading dearie">
+      <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 25.5C15.9 21.8 17.5 18.8 20.5 16.5C23.8 14 26.5 14.5 26.5 17.2C26.5 20.2 22.8 21.6 18.6 19.6C14.8 17.8 12.6 13.8 13.2 9.4C13.6 6.8 14.8 5.5 16 5.5C17.2 5.5 18.4 6.8 18.8 9.4C19.4 13.8 17.2 17.8 13.4 19.6C9.2 21.6 5.5 20.2 5.5 17.2C5.5 14.5 8.2 14 11.5 16.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span style="font-size:22px;letter-spacing:-0.02em;opacity:0.85;">dearie</span>
+    </div>
+  </div>
 
   <noscript>
     <main style="max-width:720px;margin:48px auto;padding:24px;font-family:Georgia,serif;color:#F2F2F2;background:#0A0A0A;">
       <h1>dearie — A little space for your everything.</h1>
-      <p>dearie is a quiet, free, end-to-end encrypted digital journal with Voice-to-Text dictation, an interactive Mood Jar, Year in Pixels mood tracking, daily writing prompts, and private cross-device sync.</p>
+      <p>dearie is a quiet, free, end-to-end encrypted digital journal with Voice-to-Text dictation, an interactive Mood Jar, Year in Pixels mood tracking, a built-in expense Register, daily writing prompts, and private cross-device sync.</p>
       <p>Please enable JavaScript to open your diary at dearie.xyz.</p>
     </main>
   </noscript>
