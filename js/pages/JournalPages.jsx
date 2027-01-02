@@ -145,6 +145,7 @@
       Icon,
       JournalCalendar,
       YearInPixels,
+      JournalRegister,
       MOODS,
       getMoodPillStyle,
       getMoodObj,
@@ -164,91 +165,149 @@
       setFilterFavorites,
       viewMode,
       setViewMode,
+      journalTab,
+      setJournalTab,
+      registerData,
+      persistRegister,
+      showToast,
       darkMode,
       openNewEntry,
       openEntry,
       toggleFavoriteById
     } = ctx;
 
+    const isRegister = journalTab === 'register';
+    const registerCount = Array.isArray(registerData?.items) ? registerData.items.length : 0;
+
     return (
       <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Your Journal</h1>
-            <p className="text-sm text-[var(--text-muted)] mt-1">{entries.length} saved pages</p>
-          </div>
-          <button type="button" onClick={() => openNewEntry()} className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition">
-            <Icon name="Plus" size={16} /> New entry
-          </button>
-        </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Icon name="Search" size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search titles, words, moods, or #tags..." className="w-full pl-10 pr-4 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]" />
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <select value={filterMood} onChange={(e) => setFilterMood(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
-              <option value="all">All moods</option>
-              {MOODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="updated">Recently edited</option>
-            </select>
-            <button type="button" onClick={() => setFilterFavorites(!filterFavorites)} className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border text-xs transition ${filterFavorites ? 'border-[#DDBBB7] bg-[#E8CFCA]/40 text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}>
-              <Icon name="Star" size={12} fill={filterFavorites ? '#DDBBB7' : 'none'} /> Favorites
-            </button>
-            <div className="flex items-center justify-self-end sm:justify-self-auto border border-[var(--border)] rounded-full p-0.5 bg-[var(--bg)]">
-              <button type="button" onClick={() => setViewMode('grid')} className={`p-1.5 rounded-full transition ${viewMode === 'grid' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Grid view" title="Grid view"><Icon name="Grid" size={14} /></button>
-              <button type="button" onClick={() => setViewMode('list')} className={`p-1.5 rounded-full transition ${viewMode === 'list' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="List view" title="List view"><Icon name="AlignLeft" size={14} /></button>
-              <button type="button" onClick={() => setViewMode('calendar')} className={`p-1.5 rounded-full transition ${viewMode === 'calendar' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Calendar view" title="Calendar view"><Icon name="Calendar" size={14} /></button>
-              <button type="button" onClick={() => setViewMode('pixels')} className={`p-1.5 rounded-full transition ${viewMode === 'pixels' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Year in Pixels" title="Year in Pixels"><Icon name="Palette" size={14} /></button>
+          <div className="space-y-3">
+            <div>
+              <h1 className="font-serif text-3xl sm:text-4xl text-[var(--text)]">Your Journal</h1>
+              <p className="text-sm text-[var(--text-muted)] mt-1">
+                {isRegister
+                  ? `${registerCount} ${registerCount === 1 ? 'entry' : 'entries'} in your register`
+                  : `${entries.length} saved pages`}
+              </p>
+            </div>
+
+            {/* Clean Pages | Register Switcher inside Journal */}
+            <div className="inline-flex items-center p-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs">
+              <button
+                type="button"
+                onClick={() => setJournalTab('pages')}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                  !isRegister
+                    ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                <Icon name="BookOpen" size={13} />
+                <span>Pages</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setJournalTab('register')}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                  isRegister
+                    ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                <Icon name="Wallet" size={13} />
+                <span>Register</span>
+              </button>
             </div>
           </div>
+
+          {!isRegister && (
+            <button type="button" onClick={() => openNewEntry()} className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[var(--text)] text-[var(--bg)] text-sm font-medium hover:opacity-90 transition self-start sm:self-auto">
+              <Icon name="Plus" size={16} /> New entry
+            </button>
+          )}
         </div>
-        {viewMode === 'calendar' ? (
-          <JournalCalendar entries={filteredEntries} onSelectEntry={(entry) => openEntry(entry)} onSelectDate={(date) => openNewEntry('', date)} />
-        ) : viewMode === 'pixels' ? (
-          <YearInPixels entries={filteredEntries} darkMode={darkMode} onSelectEntry={(entry) => openEntry(entry)} onSelectDate={(date) => openNewEntry('', date)} />
-        ) : filteredEntries.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[var(--border)] p-14 text-center space-y-3">
-            <p className="font-serif text-2xl text-[var(--text)]">No matching pages found.</p>
-            <p className="text-sm text-[var(--text-muted)]">Try clearing your filters or write something new today.</p>
-          </div>
+
+        {isRegister && JournalRegister ? (
+          <JournalRegister
+            registerData={registerData}
+            onUpdateRegister={persistRegister}
+            darkMode={darkMode}
+            showToast={showToast}
+            onReflectMonth={(promptTitle) => openNewEntry(promptTitle)}
+          />
         ) : (
-          <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5' : 'space-y-3'}>
-            {filteredEntries.map((entry) => {
-              const mood = getMoodObj(entry.mood);
-              return (
-                <div key={entry.id} onClick={() => openEntry(entry)} className="cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 hover:border-[#DDBBB7] hover:shadow-sm transition flex flex-col justify-between group">
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                          style={getMoodPillStyle(mood, darkMode)}
-                        >
-                          <Icon name={mood.icon} size={11} /> {mood.label}
-                        </span>
-                        <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
-                          <Icon name="Star" size={14} fill={entry.favorite ? '#DDBBB7' : 'none'} className={entry.favorite ? 'text-[#DDBBB7]' : ''} />
-                        </button>
-                      </div>
-                    </div>
-                    <h3 className="font-serif text-xl text-[var(--text)] mb-2 group-hover:underline underline-offset-2">{entry.title || 'Untitled page'}</h3>
-                    <p className="text-sm text-[var(--text-muted)] line-clamp-3 leading-relaxed">{stripHtml(entry.content) || 'Dear diary, ...'}</p>
-                  </div>
-                  {entry.tags?.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-4 pt-3 border-t border-[var(--border)]/60">
-                      {entry.tags.slice(0, 3).map((t) => <span key={t} className="text-[11px] text-[var(--text-muted)]">#{t}</span>)}
-                    </div>
-                  )}
+          <>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+              <div className="relative flex-1 max-w-md">
+                <Icon name="Search" size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search titles, words, moods, or #tags..." className="w-full pl-10 pr-4 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm text-[var(--text)] focus:outline-none focus:border-[#DDBBB7]" />
+              </div>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                <select value={filterMood} onChange={(e) => setFilterMood(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
+                  <option value="all">All moods</option>
+                  {MOODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="w-full sm:w-auto px-3 py-2 rounded-full border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)] focus:outline-none">
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="updated">Recently edited</option>
+                </select>
+                <button type="button" onClick={() => setFilterFavorites(!filterFavorites)} className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border text-xs transition ${filterFavorites ? 'border-[#DDBBB7] bg-[#E8CFCA]/40 text-[var(--text)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-alt)]'}`}>
+                  <Icon name="Star" size={12} fill={filterFavorites ? '#DDBBB7' : 'none'} /> Favorites
+                </button>
+                <div className="flex items-center justify-self-end sm:justify-self-auto border border-[var(--border)] rounded-full p-0.5 bg-[var(--bg)]">
+                  <button type="button" onClick={() => setViewMode('grid')} className={`p-1.5 rounded-full transition ${viewMode === 'grid' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Grid view" title="Grid view"><Icon name="Grid" size={14} /></button>
+                  <button type="button" onClick={() => setViewMode('list')} className={`p-1.5 rounded-full transition ${viewMode === 'list' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="List view" title="List view"><Icon name="AlignLeft" size={14} /></button>
+                  <button type="button" onClick={() => setViewMode('calendar')} className={`p-1.5 rounded-full transition ${viewMode === 'calendar' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Calendar view" title="Calendar view"><Icon name="Calendar" size={14} /></button>
+                  <button type="button" onClick={() => setViewMode('pixels')} className={`p-1.5 rounded-full transition ${viewMode === 'pixels' ? 'bg-[var(--surface-alt)] text-[var(--text)]' : 'text-[var(--text-muted)]'}`} aria-label="Year in Pixels" title="Year in Pixels"><Icon name="Palette" size={14} /></button>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            </div>
+            {viewMode === 'calendar' ? (
+              <JournalCalendar entries={filteredEntries} onSelectEntry={(entry) => openEntry(entry)} onSelectDate={(date) => openNewEntry('', date)} />
+            ) : viewMode === 'pixels' ? (
+              <YearInPixels entries={filteredEntries} darkMode={darkMode} onSelectEntry={(entry) => openEntry(entry)} onSelectDate={(date) => openNewEntry('', date)} />
+            ) : filteredEntries.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-[var(--border)] p-14 text-center space-y-3">
+                <p className="font-serif text-2xl text-[var(--text)]">No matching pages found.</p>
+                <p className="text-sm text-[var(--text-muted)]">Try clearing your filters or write something new today.</p>
+              </div>
+            ) : (
+              <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5' : 'space-y-3'}>
+                {filteredEntries.map((entry) => {
+                  const mood = getMoodObj(entry.mood);
+                  return (
+                    <div key={entry.id} onClick={() => openEntry(entry)} className="cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 hover:border-[#DDBBB7] hover:shadow-sm transition flex flex-col justify-between group">
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-xs text-[var(--text-muted)]">{formatDateShort(entry.createdAt)}</span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                              style={getMoodPillStyle(mood, darkMode)}
+                            >
+                              <Icon name={mood.icon} size={11} /> {mood.label}
+                            </span>
+                            <button type="button" onClick={(e) => toggleFavoriteById(entry.id, e)} className="text-[var(--text-muted)] hover:text-[#DDBBB7]">
+                              <Icon name="Star" size={14} fill={entry.favorite ? '#DDBBB7' : 'none'} className={entry.favorite ? 'text-[#DDBBB7]' : ''} />
+                            </button>
+                          </div>
+                        </div>
+                        <h3 className="font-serif text-xl text-[var(--text)] mb-2 group-hover:underline underline-offset-2">{entry.title || 'Untitled page'}</h3>
+                        <p className="text-sm text-[var(--text-muted)] line-clamp-3 leading-relaxed">{stripHtml(entry.content) || 'Dear diary, ...'}</p>
+                      </div>
+                      {entry.tags?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-4 pt-3 border-t border-[var(--border)]/60">
+                          {entry.tags.slice(0, 3).map((t) => <span key={t} className="text-[11px] text-[var(--text-muted)]">#{t}</span>)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -387,12 +446,10 @@
             </div>
           </div>
 
-          {/* Upgraded Live Voice-to-Text Dictation Bar */}
           {voiceActive && (
             <div className="rounded-2xl border border-[#FFB8C9]/55 bg-[var(--surface-alt)] px-4 py-3.5 space-y-2.5 animate-fadeIn">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 text-xs font-medium text-[var(--text)]">
-                  {/* Smooth animated audio wave bars */}
                   <div className="flex items-center gap-[3px] h-4" aria-hidden="true">
                     {[0, 0.16, 0.32, 0.12].map((delay, idx) => (
                       <span
@@ -457,7 +514,6 @@
             </div>
           )}
 
-          {/* Friendly Microphone / Permission Notice */}
           {voiceError && (
             <div className="rounded-2xl border border-[#DDBBB7]/50 bg-[#E8CFCA]/20 dark:bg-[#6E4C47]/20 px-4 py-3 flex items-start justify-between gap-3 text-xs text-[var(--text)] animate-fadeIn">
               <div className="flex items-start gap-2">
@@ -569,6 +625,7 @@
       handleDeleteAccount,
       handleLogout,
       setViewMode,
+      setJournalTab,
       navigate
     } = ctx;
 
@@ -648,6 +705,7 @@
             <button
               type="button"
               onClick={() => {
+                setJournalTab('pages');
                 setViewMode('pixels');
                 navigate('journal');
               }}
@@ -673,7 +731,7 @@
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
           <h2 className="font-serif text-xl text-[var(--text)]">Export &amp; Backup</h2>
-          <p className="text-xs text-[var(--text-muted)]">Keep a personal backup of all your diary entries anytime.</p>
+          <p className="text-xs text-[var(--text-muted)]">Keep a personal backup of all your diary entries and register anytime.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={handleExportJSON} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition">
               <Icon name="FileJson" size={15} /> Download JSON
