@@ -1,7 +1,7 @@
 (() => {
   window.Dearie = window.Dearie || {};
 
-  // 👇 PASTE YOUR 2 SUPABASE DETAILS BETWEEN THE SINGLE QUOTES 👇
+  // 👇 KEEP YOUR EXISTING 2 SUPABASE DETAILS BETWEEN THE SINGLE QUOTES 👇
   const SUPABASE_URL = 'https://zoeltunmkqyeybtzmzci.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_rv-oFrMpJzE2QuzR4MjvqA_0O6FBBAF';
 
@@ -60,13 +60,30 @@
       }
     },
 
-    async getAccount(username) {
+    // Step 1 of secure login: fetch only the salt
+    async getSalt(username) {
       const sb = getClient();
       if (!sb) return { ok: false, error: 'disabled' };
       try {
-        const { data, error } = await sb.rpc('dearie_get_account', { p_username: username });
+        const { data, error } = await sb.rpc('dearie_get_salt', { p_username: username });
         if (error) return { ok: false, error: error.message };
         return data || { ok: false, error: 'not_found' };
+      } catch {
+        return { ok: false, error: 'network' };
+      }
+    },
+
+    // Step 2 of secure login: verify authHash on the server before returning encrypted vault
+    async login({ username, authHash }) {
+      const sb = getClient();
+      if (!sb) return { ok: false, error: 'disabled' };
+      try {
+        const { data, error } = await sb.rpc('dearie_login', {
+          p_username: username,
+          p_auth_hash: authHash
+        });
+        if (error) return { ok: false, error: error.message };
+        return data || { ok: false, error: 'unauthorized' };
       } catch {
         return { ok: false, error: 'network' };
       }
