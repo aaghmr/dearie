@@ -1,10 +1,9 @@
-const CACHE_NAME = 'dearie-pwa-v37';
+const CACHE_NAME = 'dearie-pwa-v38';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/styles.css',
   '/manifest.json',
-  '/dearie%20Logo.png',
   '/js/constants.js',
   '/js/utils.js',
   '/js/e2ee.js',
