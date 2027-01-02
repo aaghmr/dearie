@@ -1,6 +1,32 @@
 (() => {
   const { useState, useEffect, useRef, useMemo, useCallback } = React;
 
+  const DEFAULT_REGISTER = {
+    currency: 'Rs.',
+    monthlyBudget: 0,
+    items: []
+  };
+
+  const normalizeRegister = (raw) => ({
+    currency: typeof raw?.currency === 'string' && raw.currency ? raw.currency : 'Rs.',
+    monthlyBudget: Number(raw?.monthlyBudget) > 0 ? Number(raw.monthlyBudget) : 0,
+    items: Array.isArray(raw?.items) ? raw.items : []
+  });
+
+  // Backwards-compatible vault unpacker (supports both legacy entry arrays & v2 vault objects)
+  const unpackVault = (decrypted, fallbackEntries) => {
+    if (Array.isArray(decrypted)) {
+      return { entries: decrypted, register: DEFAULT_REGISTER };
+    }
+    if (decrypted && typeof decrypted === 'object' && Array.isArray(decrypted.entries)) {
+      return {
+        entries: decrypted.entries,
+        register: normalizeRegister(decrypted.register)
+      };
+    }
+    return { entries: fallbackEntries, register: DEFAULT_REGISTER };
+  };
+
   const PAGE_TO_PATH = {
     home: '/',
     about: '/about',
@@ -207,7 +233,11 @@
     const [unlockError, setUnlockError] = useState('');
     const [pendingPrompt, setPendingPrompt] = useState('');
 
+    // Vault state: Journal entries + Register ledger (kept in sync via refs)
     const [entries, setEntries] = useState([]);
+    const [registerData, setRegisterData] = useState(DEFAULT_REGISTER);
+    const entriesRef = useRef([]);
+    const registerDataRef = useRef(DEFAULT_REGISTER);
     const [activeEntryId, setActiveEntryId] = useState(null);
 
     const [editorTitle, setEditorTitle] = useState('');
@@ -252,6 +282,7 @@
     const [filterFavorites, setFilterFavorites] = useState(false);
     const [sortBy, setSortBy] = useState('newest');
     const [viewMode, setViewMode] = useState('grid');
+    const [journalTab, setJournalTab] = useState('pages');
 
     const [promptIndex, setPromptIndex] = useState(() => Math.floor(Math.random() * WRITING_PROMPTS.length));
     const [toast, setToast] = useState(null);
@@ -547,12 +578,16 @@
       return () => observer.disconnect();
     }, [page]);
 
+    // Load & decrypt vault (entries + register) for active user
     useEffect(() => {
       let cancelled = false;
       const loadUserEntries = async () => {
         if (!user) {
           if (!cancelled) {
+            entriesRef.current = [];
+            registerDataRef.current = DEFAULT_REGISTER;
             setEntries([]);
+            setRegisterData(DEFAULT_REGISTER);
             setIsLocked(false);
             setEntriesReady(false);
           }
@@ -566,22 +601,29 @@
           if (!raw) {
             if (!encryptionKeyRef.current && Cloud && Cloud.isEnabled()) {
               if (!cancelled) {
+                entriesRef.current = [];
+                registerDataRef.current = DEFAULT_REGISTER;
                 setEntries([]);
+                setRegisterData(DEFAULT_REGISTER);
                 setIsLocked(true);
                 setEntriesReady(false);
               }
               return;
             }
+            const initialVault = { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER };
             if (!cancelled) {
+              entriesRef.current = DEMO_ENTRIES;
+              registerDataRef.current = DEFAULT_REGISTER;
               setEntries(DEMO_ENTRIES);
+              setRegisterData(DEFAULT_REGISTER);
               setIsLocked(false);
               setEntriesReady(true);
             }
             if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
-              const encrypted = await E2EE.encryptJson(DEMO_ENTRIES, encryptionKeyRef.current);
+              const encrypted = await E2EE.encryptJson(initialVault, encryptionKeyRef.current);
               localStorage.setItem(key, encrypted);
             } else {
-              localStorage.setItem(key, JSON.stringify(DEMO_ENTRIES));
+              localStorage.setItem(key, JSON.stringify(initialVault));
             }
             return;
           }
@@ -589,32 +631,49 @@
           if (parsed && parsed.__e2ee) {
             if (!encryptionKeyRef.current) {
               if (!cancelled) {
+                entriesRef.current = [];
+                registerDataRef.current = DEFAULT_REGISTER;
                 setEntries([]);
+                setRegisterData(DEFAULT_REGISTER);
                 setIsLocked(true);
                 setEntriesReady(false);
               }
               return;
             }
             const decrypted = await E2EE.decryptJson(raw, encryptionKeyRef.current);
+            const vault = unpackVault(decrypted, DEMO_ENTRIES);
             if (!cancelled) {
-              setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+              entriesRef.current = vault.entries;
+              registerDataRef.current = vault.register;
+              setEntries(vault.entries);
+              setRegisterData(vault.register);
               setIsLocked(false);
               setEntriesReady(true);
             }
           } else {
+            const vault = unpackVault(parsed, DEMO_ENTRIES);
             if (!cancelled) {
-              setEntries(Array.isArray(parsed) ? parsed : DEMO_ENTRIES);
+              entriesRef.current = vault.entries;
+              registerDataRef.current = vault.register;
+              setEntries(vault.entries);
+              setRegisterData(vault.register);
               setIsLocked(false);
               setEntriesReady(true);
             }
             if (encryptionKeyRef.current) {
-              const encrypted = await E2EE.encryptJson(parsed, encryptionKeyRef.current);
+              const encrypted = await E2EE.encryptJson(
+                { __dearieVault: 2, entries: vault.entries, register: vault.register },
+                encryptionKeyRef.current
+              );
               localStorage.setItem(key, encrypted);
             }
           }
         } catch {
           if (!cancelled) {
+            entriesRef.current = DEMO_ENTRIES;
+            registerDataRef.current = DEFAULT_REGISTER;
             setEntries(DEMO_ENTRIES);
+            setRegisterData(DEFAULT_REGISTER);
             setIsLocked(false);
             setEntriesReady(true);
           }
@@ -624,15 +683,23 @@
       return () => { cancelled = true; };
     }, [user, Cloud]);
 
-    const persistEntries = useCallback((updated) => {
+    // Unified encrypted vault saver (entries + register synced together to Supabase)
+    const persistVault = useCallback((nextEntries, nextRegister) => {
       if (!user || isLocked) return;
-      setEntries(updated);
+      const safeReg = normalizeRegister(nextRegister);
+      entriesRef.current = nextEntries;
+      registerDataRef.current = safeReg;
+      setEntries(nextEntries);
+      setRegisterData(safeReg);
+
       const userKey = (user.username || user.email || '').toLowerCase();
       const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+      const payload = { __dearieVault: 2, entries: nextEntries, register: safeReg };
+
       (async () => {
         try {
           if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
-            const encrypted = await E2EE.encryptJson(updated, encryptionKeyRef.current);
+            const encrypted = await E2EE.encryptJson(payload, encryptionKeyRef.current);
             localStorage.setItem(storageKey, encrypted);
             if (Cloud && Cloud.isEnabled() && authHashRef.current) {
               await Cloud.saveEntries({
@@ -642,11 +709,19 @@
               });
             }
           } else {
-            localStorage.setItem(storageKey, JSON.stringify(updated));
+            localStorage.setItem(storageKey, JSON.stringify(payload));
           }
         } catch {}
       })();
     }, [user, isLocked, Cloud]);
+
+    const persistEntries = useCallback((updatedEntries) => {
+      persistVault(updatedEntries, registerDataRef.current);
+    }, [persistVault]);
+
+    const persistRegister = useCallback((updatedRegister) => {
+      persistVault(entriesRef.current, updatedRegister);
+    }, [persistVault]);
 
     const navigate = (target) => {
       if (target !== 'editor') {
@@ -727,7 +802,10 @@
           const derivedKey = await E2EE.deriveKey(authPassword, salt);
           const verifier = await E2EE.createVerifier(derivedKey);
           const authHash = await E2EE.deriveAuthHash(authPassword, salt);
-          const encryptedDemo = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+          const encryptedDemo = await E2EE.encryptJson(
+            { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+            derivedKey
+          );
           const displayName = authName.trim() || username;
 
           if (cloudEnabled) {
@@ -850,10 +928,16 @@
                 ? rawEntries
                 : await E2EE.encryptJson(parsed, derivedKey);
             } catch {
-              encryptedEntries = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+              encryptedEntries = await E2EE.encryptJson(
+                { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+                derivedKey
+              );
             }
           } else {
-            encryptedEntries = await E2EE.encryptJson(DEMO_ENTRIES, derivedKey);
+            encryptedEntries = await E2EE.encryptJson(
+              { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+              derivedKey
+            );
           }
           const migrated = await Cloud.signup({
             username: resolvedUsername,
@@ -934,6 +1018,7 @@
         const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
         const raw = cloudEncrypted || localStorage.getItem(storageKey);
         const decrypted = raw ? await E2EE.decryptJson(raw, derivedKey) : DEMO_ENTRIES;
+        const vault = unpackVault(decrypted, DEMO_ENTRIES);
 
         if (cloudEncrypted) {
           localStorage.setItem(storageKey, cloudEncrypted);
@@ -942,7 +1027,10 @@
 
         encryptionKeyRef.current = derivedKey;
         authHashRef.current = authHash;
-        setEntries(Array.isArray(decrypted) ? decrypted : DEMO_ENTRIES);
+        entriesRef.current = vault.entries;
+        registerDataRef.current = vault.register;
+        setEntries(vault.entries);
+        setRegisterData(vault.register);
         setIsLocked(false);
         setEntriesReady(true);
         setUnlockPassword('');
@@ -960,6 +1048,9 @@
       }
       encryptionKeyRef.current = null;
       authHashRef.current = null;
+      entriesRef.current = [];
+      registerDataRef.current = DEFAULT_REGISTER;
+      setRegisterData(DEFAULT_REGISTER);
       setIsLocked(false);
       setEntriesReady(false);
       setPendingPrompt('');
@@ -1080,7 +1171,7 @@
         isOpen: true,
         title: 'Delete your account?',
         message:
-          'This action cannot be undone. All your journal entries, photos, moods, and everything saved in your account will be permanently deleted.',
+          'This action cannot be undone. All your journal entries, register records, photos, moods, and everything saved in your account will be permanently deleted.',
         confirmText: 'Delete permanently',
         cancelText: 'Cancel',
         danger: true,
@@ -1105,10 +1196,13 @@
           setConfirmState({ isOpen: false });
           encryptionKeyRef.current = null;
           authHashRef.current = null;
+          entriesRef.current = [];
+          registerDataRef.current = DEFAULT_REGISTER;
           setIsLocked(false);
           setEntriesReady(false);
           setUser(null);
           setEntries([]);
+          setRegisterData(DEFAULT_REGISTER);
           setActiveEntryId(null);
           showToast('Your account and saved entries have been deleted.');
           navigate('home');
@@ -1166,7 +1260,7 @@
         createdAt: nowIso,
         updatedAt: nowIso
       };
-      persistEntries([newEntry, ...entries]);
+      persistEntries([newEntry, ...entriesRef.current]);
       openEntry(newEntry);
     };
 
@@ -1185,7 +1279,7 @@
       if (!activeEntryId) return;
       try {
         const updatedAt = new Date().toISOString();
-        const nextEntries = entries.map((e) => {
+        const nextEntries = entriesRef.current.map((e) => {
           if (e.id !== activeEntryId) return e;
           const rawContent = overrides.content !== undefined ? overrides.content : editorContent;
           return {
@@ -1204,7 +1298,7 @@
       } catch {
         setSaveStatus('Unable to save. Please try again.');
       }
-    }, [activeEntryId, entries, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
+    }, [activeEntryId, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
 
     const scheduleAutosave = useCallback((overrides = {}) => {
       setSaveStatus('Saving...');
@@ -1471,7 +1565,7 @@
             clearTimeout(saveTimerRef.current);
             saveTimerRef.current = null;
           }
-          persistEntries(entries.filter((e) => e.id !== id));
+          persistEntries(entriesRef.current.filter((e) => e.id !== id));
           setConfirmState({ isOpen: false });
           if (activeEntryId === id) setActiveEntryId(null);
           showToast('Page deleted.');
@@ -1482,7 +1576,7 @@
 
     const toggleFavoriteById = (id, e) => {
       if (e) e.stopPropagation();
-      persistEntries(entries.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)));
+      persistEntries(entriesRef.current.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)));
     };
 
     const handleExecCommand = (cmd, val = null) => {
@@ -1539,14 +1633,19 @@
     };
 
     const handleExportJSON = () => {
-      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' });
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        entries,
+        register: registerData
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `dearie-journal-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `dearie-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Journal exported as JSON.');
+      showToast('Journal & Register exported as JSON.');
     };
 
     const handleExportPDF = () => window.print();
@@ -1558,6 +1657,10 @@
       user,
       entries,
       filteredEntries,
+      registerData,
+      persistRegister,
+      journalTab,
+      setJournalTab,
       activeEntry,
       activeEntryId,
       writingStreak,
