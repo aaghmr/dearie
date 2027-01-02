@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dearie-pwa-v36';
+const CACHE_NAME = 'dearie-pwa-v37';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const ASSETS_TO_CACHE = [
   '/js/components/UI.jsx',
   '/js/components/JournalCalendar.jsx',
   '/js/components/YearInPixels.jsx',
+  '/js/components/JournalRegister.jsx',
   '/js/components/InteractiveMoodJar.jsx',
   '/js/components/HomeStory.jsx',
   '/js/pages/StaticPages.jsx',
