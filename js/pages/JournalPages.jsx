@@ -169,6 +169,9 @@
       setJournalTab,
       registerData,
       persistRegister,
+      syncState,
+      saveStatus,
+      retryCloudSync,
       showToast,
       darkMode,
       openNewEntry,
@@ -193,31 +196,48 @@
             </div>
 
             {/* Clean Pages | Register Switcher inside Journal */}
-            <div className="inline-flex items-center p-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs">
-              <button
-                type="button"
-                onClick={() => setJournalTab('pages')}
-                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
-                  !isRegister
-                    ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                <Icon name="BookOpen" size={13} />
-                <span>Pages</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setJournalTab('register')}
-                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
-                  isRegister
-                    ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                <Icon name="Wallet" size={13} />
-                <span>Register</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center p-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setJournalTab('pages')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                    !isRegister
+                      ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Icon name="BookOpen" size={13} />
+                  <span>Pages</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setJournalTab('register')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full transition ${
+                    isRegister
+                      ? 'bg-[var(--text)] text-[var(--bg)] font-medium'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Icon name="Wallet" size={13} />
+                  <span>Register</span>
+                </button>
+              </div>
+
+              {(syncState === 'error' || syncState === 'offline') && (
+                <button
+                  type="button"
+                  onClick={() => retryCloudSync(false)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition ${
+                    syncState === 'error'
+                      ? 'border-[#B56E68]/60 bg-[#B56E68]/10 text-[#B56E68] dark:text-[#FFAFA3]'
+                      : 'border-[#FFC48C]/60 bg-[#FFC48C]/10 text-[var(--text-muted)]'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${syncState === 'error' ? 'bg-[#B56E68]' : 'bg-[#FFC48C]'}`} />
+                  <span>{saveStatus}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -333,6 +353,8 @@
       editorContent,
       setEditorContent,
       saveStatus,
+      syncState,
+      retryCloudSync,
       editorRef,
       darkMode,
       saveCurrentEntry,
@@ -362,6 +384,15 @@
     const hasCurrentLang = VOICE_LANGUAGES.some((l) => l.code === voiceLang);
     const voiceActive = isListening || isVoiceStarting;
 
+    const statusDotClass =
+      syncState === 'saving'
+        ? 'bg-[#DDBBB7] animate-pulse'
+        : syncState === 'error'
+          ? 'bg-[#B56E68]'
+          : syncState === 'offline'
+            ? 'bg-[#FFC48C]'
+            : 'bg-[#A7F3D0]';
+
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-6">
         <div className="flex items-center justify-between gap-3">
@@ -369,10 +400,26 @@
             <Icon name="ArrowLeft" size={16} /> Back to journal
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mr-2">
-              <span className={`w-1.5 h-1.5 rounded-full ${saveStatus === 'Saving...' ? 'bg-[#DDBBB7] animate-pulse' : 'bg-[#A7F3D0]'}`} />
-              {saveStatus}
-            </span>
+            {syncState === 'error' || syncState === 'offline' ? (
+              <button
+                type="button"
+                onClick={() => retryCloudSync(false)}
+                className={`text-xs flex items-center gap-1.5 mr-2 px-2.5 py-1 rounded-full border transition ${
+                  syncState === 'error'
+                    ? 'border-[#B56E68]/50 text-[#B56E68] dark:text-[#FFAFA3] hover:bg-[#B56E68]/10'
+                    : 'border-[#FFC48C]/50 text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+                title="Tap to retry cloud sync"
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+                <span>{saveStatus}</span>
+              </button>
+            ) : (
+              <span className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mr-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+                {saveStatus}
+              </span>
+            )}
             <button type="button" onClick={() => { const nextFav = !editorFavorite; setEditorFavorite(nextFav); saveCurrentEntry({ favorite: nextFav }); }} className="p-2 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-alt)] transition" title="Bookmark entry">
               <Icon name="Star" size={16} fill={editorFavorite ? '#DDBBB7' : 'none'} className={editorFavorite ? 'text-[#DDBBB7]' : 'text-[var(--text-muted)]'} />
             </button>
