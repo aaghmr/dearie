@@ -668,6 +668,7 @@
       toggleTheme,
       moodCounts,
       handleExportJSON,
+      handleImportJSON,
       handleExportPDF,
       handleDeleteAccount,
       handleLogout,
@@ -778,11 +779,16 @@
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-4">
           <h2 className="font-serif text-xl text-[var(--text)]">Export &amp; Backup</h2>
-          <p className="text-xs text-[var(--text-muted)]">Keep a personal backup of all your diary entries and register anytime.</p>
+          <p className="text-xs text-[var(--text-muted)]">Download a backup of your diary and register, or safely merge a previous JSON backup without overwriting existing pages.</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={handleExportJSON} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition">
               <Icon name="FileJson" size={15} /> Download JSON
             </button>
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition cursor-pointer">
+              <Icon name="Upload" size={15} />
+              <span>Import JSON</span>
+              <input type="file" accept=".json,application/json" onChange={handleImportJSON} className="hidden" />
+            </label>
             <button type="button" onClick={handleExportPDF} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border)] text-sm text-[var(--text)] hover:bg-[var(--surface-alt)] transition">
               <Icon name="Printer" size={15} /> Print / Save PDF
             </button>
