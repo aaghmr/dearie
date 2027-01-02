@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dearie-pwa-v42';
+const CACHE_NAME = 'dearie-pwa-v43';
 const CDN_CACHE_NAME = 'dearie-cdn-v1';
 
 const ASSETS_TO_CACHE = [
