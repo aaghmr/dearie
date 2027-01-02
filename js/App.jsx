@@ -27,6 +27,70 @@
     return { entries: fallbackEntries, register: DEFAULT_REGISTER };
   };
 
+  // Resize & compress uploaded photos on an offscreen canvas (max 1200px, JPEG 0.78)
+  const compressImageFile = (file, maxDim = 1200, quality = 0.78) =>
+    new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        reject(new Error('not_image'));
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+          if (!width || !height) {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('invalid_image'));
+            return;
+          }
+
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx2d = canvas.getContext('2d');
+          if (!ctx2d) {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('canvas_unavailable'));
+            return;
+          }
+
+          // White backdrop prevents transparent PNGs from turning black in JPEG
+          ctx2d.fillStyle = '#FFFFFF';
+          ctx2d.fillRect(0, 0, width, height);
+          ctx2d.drawImage(img, 0, 0, width, height);
+
+          let dataUrl = canvas.toDataURL('image/jpeg', quality);
+          // Second pass if still unusually large (> 450KB base64)
+          if (dataUrl.length > 600000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.62);
+          }
+
+          URL.revokeObjectURL(objectUrl);
+          resolve(dataUrl);
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('load_failed'));
+      };
+
+      img.src = objectUrl;
+    });
+
   const PAGE_TO_PATH = {
     home: '/',
     about: '/about',
@@ -206,17 +270,6 @@
       typeof navigator !== 'undefined' ? navigator.onLine : true
     );
 
-    useEffect(() => {
-      const handleOnline = () => setIsOnline(true);
-      const handleOffline = () => setIsOnline(false);
-      window.addEventListener('online', handleOnline);
-      window.addEventListener('offline', handleOffline);
-      return () => {
-        window.removeEventListener('online', handleOnline);
-        window.removeEventListener('offline', handleOffline);
-      };
-    }, []);
-
     const [user, setUser] = useState(() => {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
@@ -239,6 +292,13 @@
     const entriesRef = useRef([]);
     const registerDataRef = useRef(DEFAULT_REGISTER);
     const [activeEntryId, setActiveEntryId] = useState(null);
+
+    // Sequential save queue & sync error tracking (prevents race conditions & silent data loss)
+    const pendingVaultRef = useRef(null);
+    const vaultSyncingRef = useRef(false);
+    const unsyncedCloudRef = useRef(null);
+    const lastSyncToastRef = useRef(0);
+    const [syncState, setSyncState] = useState('synced'); // 'synced' | 'saving' | 'offline' | 'error'
 
     const [editorTitle, setEditorTitle] = useState('');
     const [editorMood, setEditorMood] = useState('peaceful');
@@ -301,6 +361,11 @@
     const [settingsUsername, setSettingsUsername] = useState(() => user?.username || user?.email || '');
     const [settingsUsernameMsg, setSettingsUsernameMsg] = useState('');
     const [settingsUsernameStatus, setSettingsUsernameStatus] = useState(null);
+
+    const showToast = useCallback((msg) => {
+      setToast(msg);
+      setTimeout(() => setToast(null), 3200);
+    }, []);
 
     useEffect(() => {
       setSettingsUsername(user?.username || user?.email || '');
@@ -501,11 +566,6 @@
       } catch { return false; }
     });
 
-    const showToast = (msg) => {
-      setToast(msg);
-      setTimeout(() => setToast(null), 2800);
-    };
-
     useEffect(() => {
       const handleBeforeInstallPrompt = (e) => {
         e.preventDefault();
@@ -522,7 +582,7 @@
         window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
         window.removeEventListener('appinstalled', handleAppInstalled);
       };
-    }, []);
+    }, [showToast]);
 
     const handleInstallClick = async () => {
       if (installPromptEvent) {
@@ -683,7 +743,112 @@
       return () => { cancelled = true; };
     }, [user, Cloud]);
 
-    // Unified encrypted vault saver (entries + register synced together to Supabase)
+    // Sequential vault saver: guarantees in-order cloud writes and surfaces real errors
+    const flushVaultQueue = useCallback(async () => {
+      if (vaultSyncingRef.current) return;
+      vaultSyncingRef.current = true;
+
+      try {
+        while (pendingVaultRef.current) {
+          const job = pendingVaultRef.current;
+          pendingVaultRef.current = null;
+
+          const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${job.userKey}`;
+          let serialized = '';
+          let isEncrypted = false;
+
+          try {
+            if (job.key && window.crypto && window.crypto.subtle) {
+              serialized = await E2EE.encryptJson(job.payload, job.key);
+              isEncrypted = true;
+            } else {
+              serialized = JSON.stringify(job.payload);
+            }
+          } catch {
+            setSyncState('error');
+            setSaveStatus('Encryption failed — Retry');
+            showToast('Could not encrypt changes. Please try again.');
+            continue;
+          }
+
+          // 1. Save locally (catch QuotaExceededError instead of silently ignoring!)
+          let localSaved = true;
+          try {
+            localStorage.setItem(storageKey, serialized);
+          } catch (err) {
+            localSaved = false;
+            const isQuota =
+              err &&
+              (err.name === 'QuotaExceededError' ||
+                err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+                err.code === 22 ||
+                err.code === 1014);
+            setSyncState('error');
+            setSaveStatus(isQuota ? 'Storage full — Remove a photo' : 'Local save failed');
+            if (Date.now() - lastSyncToastRef.current > 6000) {
+              lastSyncToastRef.current = Date.now();
+              showToast(
+                isQuota
+                  ? 'Browser storage is full! Remove a large photo or export a JSON backup.'
+                  : 'Could not save to browser storage. Please export a backup.'
+              );
+            }
+          }
+
+          // 2. Sync encrypted vault to Supabase cloud in strict sequential order
+          if (isEncrypted && Cloud && Cloud.isEnabled() && job.authHash) {
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              unsyncedCloudRef.current = {
+                userKey: job.userKey,
+                authHash: job.authHash,
+                encrypted: serialized
+              };
+              if (localSaved) {
+                setSyncState('offline');
+                setSaveStatus('Saved locally · Offline');
+              }
+            } else {
+              const res = await Cloud.saveEntries({
+                username: job.userKey,
+                authHash: job.authHash,
+                encryptedEntries: serialized
+              });
+
+              if (res && res.ok) {
+                unsyncedCloudRef.current = null;
+                if (!pendingVaultRef.current && localSaved) {
+                  setSyncState('synced');
+                  setSaveStatus('All changes saved.');
+                }
+              } else {
+                unsyncedCloudRef.current = {
+                  userKey: job.userKey,
+                  authHash: job.authHash,
+                  encrypted: serialized
+                };
+                if (localSaved) {
+                  setSyncState('error');
+                  setSaveStatus('Sync failed — Retry');
+                  if (Date.now() - lastSyncToastRef.current > 8000) {
+                    lastSyncToastRef.current = Date.now();
+                    showToast('Saved locally, but cloud sync failed. Tap Retry to sync.');
+                  }
+                }
+              }
+            }
+          } else if (localSaved && !pendingVaultRef.current) {
+            setSyncState('synced');
+            setSaveStatus('All changes saved.');
+          }
+        }
+      } finally {
+        vaultSyncingRef.current = false;
+        if (pendingVaultRef.current) {
+          flushVaultQueue();
+        }
+      }
+    }, [Cloud, STORAGE_KEYS.ENTRIES_PREFIX, showToast]);
+
     const persistVault = useCallback((nextEntries, nextRegister) => {
       if (!user || isLocked) return;
       const safeReg = normalizeRegister(nextRegister);
@@ -693,27 +858,75 @@
       setRegisterData(safeReg);
 
       const userKey = (user.username || user.email || '').toLowerCase();
-      const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
-      const payload = { __dearieVault: 2, entries: nextEntries, register: safeReg };
+      pendingVaultRef.current = {
+        userKey,
+        payload: { __dearieVault: 2, entries: nextEntries, register: safeReg },
+        key: encryptionKeyRef.current,
+        authHash: authHashRef.current
+      };
 
-      (async () => {
-        try {
-          if (encryptionKeyRef.current && window.crypto && window.crypto.subtle) {
-            const encrypted = await E2EE.encryptJson(payload, encryptionKeyRef.current);
-            localStorage.setItem(storageKey, encrypted);
-            if (Cloud && Cloud.isEnabled() && authHashRef.current) {
-              await Cloud.saveEntries({
-                username: userKey,
-                authHash: authHashRef.current,
-                encryptedEntries: encrypted
-              });
-            }
-          } else {
-            localStorage.setItem(storageKey, JSON.stringify(payload));
-          }
-        } catch {}
-      })();
-    }, [user, isLocked, Cloud]);
+      setSyncState('saving');
+      setSaveStatus('Saving...');
+      flushVaultQueue();
+    }, [user, isLocked, flushVaultQueue]);
+
+    const retryCloudSync = useCallback(async (silent = false) => {
+      if (!user || isLocked) return;
+      if (!Cloud || !Cloud.isEnabled() || !authHashRef.current) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (!silent) showToast('You are still offline. Changes are saved locally.');
+        return;
+      }
+
+      // If we already have an unsynced encrypted blob, push it directly; otherwise re-queue current vault
+      const pending = unsyncedCloudRef.current;
+      if (!pending) {
+        persistVault(entriesRef.current, registerDataRef.current);
+        return;
+      }
+
+      setSyncState('saving');
+      setSaveStatus('Syncing...');
+      const res = await Cloud.saveEntries({
+        username: pending.userKey,
+        authHash: authHashRef.current,
+        encryptedEntries: pending.encrypted
+      });
+
+      if (res && res.ok) {
+        unsyncedCloudRef.current = null;
+        setSyncState('synced');
+        setSaveStatus('All changes saved.');
+        showToast(silent ? 'Back online · Changes synced to cloud.' : 'Synced to cloud.');
+      } else {
+        setSyncState('error');
+        setSaveStatus('Sync failed — Retry');
+        if (!silent) showToast('Cloud sync failed again. Your changes are still safe locally.');
+      }
+    }, [user, isLocked, Cloud, persistVault, showToast]);
+
+    // Auto-sync queued offline changes when internet reconnects
+    useEffect(() => {
+      const handleOnline = () => {
+        setIsOnline(true);
+        if (unsyncedCloudRef.current) {
+          retryCloudSync(true);
+        }
+      };
+      const handleOffline = () => {
+        setIsOnline(false);
+        if (syncState === 'saving') {
+          setSyncState('offline');
+          setSaveStatus('Saved locally · Offline');
+        }
+      };
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+      return () => {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      };
+    }, [retryCloudSync, syncState]);
 
     const persistEntries = useCallback((updatedEntries) => {
       persistVault(updatedEntries, registerDataRef.current);
@@ -1021,7 +1234,9 @@
         const vault = unpackVault(decrypted, DEMO_ENTRIES);
 
         if (cloudEncrypted) {
-          localStorage.setItem(storageKey, cloudEncrypted);
+          try {
+            localStorage.setItem(storageKey, cloudEncrypted);
+          } catch {}
           upsertLocalUser({ name: record.name, username: userKey, salt, verifier });
         }
 
@@ -1034,6 +1249,8 @@
         setIsLocked(false);
         setEntriesReady(true);
         setUnlockPassword('');
+        setSyncState('synced');
+        setSaveStatus('All changes saved.');
         showToast('Diary unlocked.');
       } catch {
         setUnlockError('Incorrect password or unable to decrypt your diary.');
@@ -1046,11 +1263,14 @@
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      pendingVaultRef.current = null;
+      unsyncedCloudRef.current = null;
       encryptionKeyRef.current = null;
       authHashRef.current = null;
       entriesRef.current = [];
       registerDataRef.current = DEFAULT_REGISTER;
       setRegisterData(DEFAULT_REGISTER);
+      setSyncState('synced');
       setIsLocked(false);
       setEntriesReady(false);
       setPendingPrompt('');
@@ -1178,6 +1398,8 @@
         onCancel: () => setConfirmState({ isOpen: false }),
         onConfirm: async () => {
           stopVoiceRecording(false);
+          pendingVaultRef.current = null;
+          unsyncedCloudRef.current = null;
           if (Cloud && Cloud.isEnabled() && authHashRef.current) {
             await Cloud.deleteAccount({
               username: userKey,
@@ -1198,6 +1420,7 @@
           authHashRef.current = null;
           entriesRef.current = [];
           registerDataRef.current = DEFAULT_REGISTER;
+          setSyncState('synced');
           setIsLocked(false);
           setEntriesReady(false);
           setUser(null);
@@ -1227,7 +1450,7 @@
       setEditorImages(entry.images || []);
       setEditorFavorite(!!entry.favorite);
       setEditorContent(safeContent);
-      setSaveStatus('All changes saved.');
+      if (syncState === 'synced') setSaveStatus('All changes saved.');
       navigate('editor');
       setTimeout(() => {
         if (editorRef.current) editorRef.current.innerHTML = safeContent;
@@ -1294,13 +1517,14 @@
           };
         });
         persistEntries(nextEntries);
-        setSaveStatus('All changes saved.');
       } catch {
-        setSaveStatus('Unable to save. Please try again.');
+        setSyncState('error');
+        setSaveStatus('Unable to save — Retry');
       }
     }, [activeEntryId, editorTitle, editorContent, editorMood, editorTags, editorImages, editorFavorite, persistEntries]);
 
     const scheduleAutosave = useCallback((overrides = {}) => {
+      setSyncState('saving');
       setSaveStatus('Saving...');
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => saveCurrentEntry(overrides), 550);
@@ -1391,7 +1615,7 @@
       setEditorContent(restored);
       scheduleAutosave({ content: restored });
       showToast('Removed last spoken phrase.');
-    }, [scheduleAutosave]);
+    }, [scheduleAutosave, showToast]);
 
     const startSpeechSession = useCallback((langToUse) => {
       const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1535,7 +1759,7 @@
       setIsVoiceStarting(true);
       wantListeningRef.current = true;
       startSpeechSession(voiceLang);
-    }, [isListening, isVoiceStarting, voiceSupported, voiceLang, stopVoiceRecording, startSpeechSession]);
+    }, [isListening, isVoiceStarting, voiceSupported, voiceLang, stopVoiceRecording, startSpeechSession, showToast]);
 
     const handleVoiceLangChange = useCallback((nextLang) => {
       const normalized = normalizeVoiceLang(nextLang);
@@ -1607,18 +1831,21 @@
       }
     };
 
-    const handleImageUpload = (e) => {
+    // Compress uploaded photos before storing in the encrypted vault
+    const handleImageUpload = async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const next = [...editorImages, { id: generateId(), src: reader.result, name: file.name }];
+
+      try {
+        const compressedSrc = await compressImageFile(file, 1200, 0.78);
+        const next = [...editorImages, { id: generateId(), src: compressedSrc, name: file.name }];
         setEditorImages(next);
         saveCurrentEntry({ images: next });
-        showToast('Photo added to your page.');
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
+        showToast('Photo optimized and added to your page.');
+      } catch {
+        showToast('Could not process that photo. Please try a JPG or PNG image.');
+      }
     };
 
     const handleAddTag = (e) => {
@@ -1731,6 +1958,8 @@
       editorContent,
       setEditorContent,
       saveStatus,
+      syncState,
+      retryCloudSync,
       editorRef,
       saveCurrentEntry,
       scheduleAutosave,
