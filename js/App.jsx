@@ -13,18 +13,161 @@
     items: Array.isArray(raw?.items) ? raw.items : []
   });
 
-  // Backwards-compatible vault unpacker (supports both legacy entry arrays & v2 vault objects)
+  const normalizeDeletedMap = (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    Object.entries(raw).forEach(([k, v]) => {
+      if (typeof k === 'string' && typeof v === 'string') out[k] = v;
+    });
+    return out;
+  };
+
+  // Backwards-compatible vault unpacker (supports legacy entry arrays & v2 vault objects)
   const unpackVault = (decrypted, fallbackEntries) => {
     if (Array.isArray(decrypted)) {
-      return { entries: decrypted, register: DEFAULT_REGISTER };
+      return {
+        entries: decrypted,
+        register: DEFAULT_REGISTER,
+        deletedEntryIds: {},
+        deletedRegisterIds: {},
+        vaultUpdatedAt: null
+      };
     }
     if (decrypted && typeof decrypted === 'object' && Array.isArray(decrypted.entries)) {
       return {
         entries: decrypted.entries,
-        register: normalizeRegister(decrypted.register)
+        register: normalizeRegister(decrypted.register),
+        deletedEntryIds: normalizeDeletedMap(decrypted.deletedEntryIds),
+        deletedRegisterIds: normalizeDeletedMap(decrypted.deletedRegisterIds),
+        vaultUpdatedAt: typeof decrypted.vaultUpdatedAt === 'string' ? decrypted.vaultUpdatedAt : null
       };
     }
-    return { entries: fallbackEntries, register: DEFAULT_REGISTER };
+    return {
+      entries: fallbackEntries,
+      register: DEFAULT_REGISTER,
+      deletedEntryIds: {},
+      deletedRegisterIds: {},
+      vaultUpdatedAt: null
+    };
+  };
+
+  const toMs = (iso) => {
+    const t = iso ? Date.parse(iso) : 0;
+    return Number.isFinite(t) ? t : 0;
+  };
+
+  // Merge two vaults safely by item ID, keeping newest edits and honoring deletions
+  const mergeVaults = (localVault, cloudVault) => {
+    const mergedDeletedEntries = { ...cloudVault.deletedEntryIds };
+    Object.entries(localVault.deletedEntryIds || {}).forEach(([id, ts]) => {
+      if (!mergedDeletedEntries[id] || toMs(ts) > toMs(mergedDeletedEntries[id])) {
+        mergedDeletedEntries[id] = ts;
+      }
+    });
+
+    const mergedDeletedRegister = { ...cloudVault.deletedRegisterIds };
+    Object.entries(localVault.deletedRegisterIds || {}).forEach(([id, ts]) => {
+      if (!mergedDeletedRegister[id] || toMs(ts) > toMs(mergedDeletedRegister[id])) {
+        mergedDeletedRegister[id] = ts;
+      }
+    });
+
+    // 1. Merge journal entries
+    const entryMap = new Map();
+    const addEntry = (e) => {
+      if (!e || !e.id) return;
+      const existing = entryMap.get(e.id);
+      if (!existing) {
+        entryMap.set(e.id, e);
+        return;
+      }
+      const existingTime = toMs(existing.updatedAt || existing.createdAt);
+      const nextTime = toMs(e.updatedAt || e.createdAt);
+      if (nextTime > existingTime) {
+        entryMap.set(e.id, e);
+      }
+    };
+    (cloudVault.entries || []).forEach(addEntry);
+    (localVault.entries || []).forEach(addEntry);
+
+    const mergedEntries = Array.from(entryMap.values())
+      .filter((e) => {
+        const delTs = mergedDeletedEntries[e.id];
+        if (!delTs) return true;
+        return toMs(e.updatedAt || e.createdAt) > toMs(delTs);
+      })
+      .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+
+    // 2. Merge register items
+    const regMap = new Map();
+    const addRegItem = (item) => {
+      if (!item || !item.id) return;
+      const existing = regMap.get(item.id);
+      if (!existing) {
+        regMap.set(item.id, item);
+        return;
+      }
+      const existingTime = toMs(existing.updatedAt || existing.createdAt);
+      const nextTime = toMs(item.updatedAt || item.createdAt);
+      if (nextTime > existingTime) {
+        regMap.set(item.id, item);
+      }
+    };
+    (cloudVault.register?.items || []).forEach(addRegItem);
+    (localVault.register?.items || []).forEach(addRegItem);
+
+    const mergedRegItems = Array.from(regMap.values())
+      .filter((item) => {
+        const delTs = mergedDeletedRegister[item.id];
+        if (!delTs) return true;
+        return toMs(item.updatedAt || item.createdAt) > toMs(delTs);
+      })
+      .sort((a, b) => {
+        const dCmp = (b.date || '').localeCompare(a.date || '');
+        if (dCmp !== 0) return dCmp;
+        return toMs(b.createdAt) - toMs(a.createdAt);
+      });
+
+    // 3. Pick newer register preferences (currency & monthly budget)
+    const localNewer = toMs(localVault.vaultUpdatedAt) > toMs(cloudVault.vaultUpdatedAt);
+    const prefSource = localNewer ? localVault.register : cloudVault.register;
+    const fallbackSource = localNewer ? cloudVault.register : localVault.register;
+
+    const mergedRegister = normalizeRegister({
+      currency: prefSource?.currency || fallbackSource?.currency || 'Rs.',
+      monthlyBudget:
+        Number(prefSource?.monthlyBudget) > 0
+          ? Number(prefSource.monthlyBudget)
+          : Number(fallbackSource?.monthlyBudget) || 0,
+      items: mergedRegItems
+    });
+
+    const latestTs = new Date(
+      Math.max(toMs(localVault.vaultUpdatedAt), toMs(cloudVault.vaultUpdatedAt), Date.now())
+    ).toISOString();
+
+    return {
+      entries: mergedEntries,
+      register: mergedRegister,
+      deletedEntryIds: mergedDeletedEntries,
+      deletedRegisterIds: mergedDeletedRegister,
+      vaultUpdatedAt: latestTs
+    };
+  };
+
+  // Detect whether a merged vault has changes that need to be pushed back to the cloud
+  const vaultsDiffer = (a, b) => {
+    try {
+      const strip = (v) => ({
+        entries: v.entries || [],
+        register: normalizeRegister(v.register),
+        deletedEntryIds: v.deletedEntryIds || {},
+        deletedRegisterIds: v.deletedRegisterIds || {}
+      });
+      return JSON.stringify(strip(a)) !== JSON.stringify(strip(b));
+    } catch {
+      return true;
+    }
   };
 
   // Resize & compress uploaded photos on an offscreen canvas (max 1200px, JPEG 0.78)
@@ -64,7 +207,6 @@
             return;
           }
 
-          // White backdrop prevents transparent PNGs from turning black in JPEG
           ctx2d.fillStyle = '#FFFFFF';
           ctx2d.fillRect(0, 0, width, height);
           ctx2d.drawImage(img, 0, 0, width, height);
@@ -285,11 +427,13 @@
     const [unlockError, setUnlockError] = useState('');
     const [pendingPrompt, setPendingPrompt] = useState('');
 
-    // Vault state: Journal entries + Register ledger (kept in sync via refs)
+    // Vault state: Journal entries + Register ledger + Deletion tombstones
     const [entries, setEntries] = useState([]);
     const [registerData, setRegisterData] = useState(DEFAULT_REGISTER);
     const entriesRef = useRef([]);
     const registerDataRef = useRef(DEFAULT_REGISTER);
+    const deletedEntryIdsRef = useRef({});
+    const deletedRegisterIdsRef = useRef({});
     const [activeEntryId, setActiveEntryId] = useState(null);
 
     // Sequential save queue & sync error tracking
@@ -645,7 +789,7 @@
       return () => observer.disconnect();
     }, [page]);
 
-    // Load & decrypt vault (entries + register) for active user
+    // Load & decrypt vault (entries + register + tombstones) for active user
     useEffect(() => {
       let cancelled = false;
       const loadUserEntries = async () => {
@@ -653,6 +797,8 @@
           if (!cancelled) {
             entriesRef.current = [];
             registerDataRef.current = DEFAULT_REGISTER;
+            deletedEntryIdsRef.current = {};
+            deletedRegisterIdsRef.current = {};
             setEntries([]);
             setRegisterData(DEFAULT_REGISTER);
             setIsLocked(false);
@@ -670,6 +816,8 @@
               if (!cancelled) {
                 entriesRef.current = [];
                 registerDataRef.current = DEFAULT_REGISTER;
+                deletedEntryIdsRef.current = {};
+                deletedRegisterIdsRef.current = {};
                 setEntries([]);
                 setRegisterData(DEFAULT_REGISTER);
                 setIsLocked(true);
@@ -677,10 +825,19 @@
               }
               return;
             }
-            const initialVault = { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER };
+            const initialVault = {
+              __dearieVault: 2,
+              vaultUpdatedAt: new Date().toISOString(),
+              entries: DEMO_ENTRIES,
+              register: DEFAULT_REGISTER,
+              deletedEntryIds: {},
+              deletedRegisterIds: {}
+            };
             if (!cancelled) {
               entriesRef.current = DEMO_ENTRIES;
               registerDataRef.current = DEFAULT_REGISTER;
+              deletedEntryIdsRef.current = {};
+              deletedRegisterIdsRef.current = {};
               setEntries(DEMO_ENTRIES);
               setRegisterData(DEFAULT_REGISTER);
               setIsLocked(false);
@@ -700,6 +857,8 @@
               if (!cancelled) {
                 entriesRef.current = [];
                 registerDataRef.current = DEFAULT_REGISTER;
+                deletedEntryIdsRef.current = {};
+                deletedRegisterIdsRef.current = {};
                 setEntries([]);
                 setRegisterData(DEFAULT_REGISTER);
                 setIsLocked(true);
@@ -712,6 +871,8 @@
             if (!cancelled) {
               entriesRef.current = vault.entries;
               registerDataRef.current = vault.register;
+              deletedEntryIdsRef.current = vault.deletedEntryIds;
+              deletedRegisterIdsRef.current = vault.deletedRegisterIds;
               setEntries(vault.entries);
               setRegisterData(vault.register);
               setIsLocked(false);
@@ -722,6 +883,8 @@
             if (!cancelled) {
               entriesRef.current = vault.entries;
               registerDataRef.current = vault.register;
+              deletedEntryIdsRef.current = vault.deletedEntryIds;
+              deletedRegisterIdsRef.current = vault.deletedRegisterIds;
               setEntries(vault.entries);
               setRegisterData(vault.register);
               setIsLocked(false);
@@ -729,7 +892,14 @@
             }
             if (encryptionKeyRef.current) {
               const encrypted = await E2EE.encryptJson(
-                { __dearieVault: 2, entries: vault.entries, register: vault.register },
+                {
+                  __dearieVault: 2,
+                  vaultUpdatedAt: new Date().toISOString(),
+                  entries: vault.entries,
+                  register: vault.register,
+                  deletedEntryIds: vault.deletedEntryIds,
+                  deletedRegisterIds: vault.deletedRegisterIds
+                },
                 encryptionKeyRef.current
               );
               localStorage.setItem(key, encrypted);
@@ -739,6 +909,8 @@
           if (!cancelled) {
             entriesRef.current = DEMO_ENTRIES;
             registerDataRef.current = DEFAULT_REGISTER;
+            deletedEntryIdsRef.current = {};
+            deletedRegisterIdsRef.current = {};
             setEntries(DEMO_ENTRIES);
             setRegisterData(DEFAULT_REGISTER);
             setIsLocked(false);
@@ -778,7 +950,6 @@
             continue;
           }
 
-          // 1. Save locally (catch QuotaExceededError instead of silently ignoring)
           let localSaved = true;
           try {
             localStorage.setItem(storageKey, serialized);
@@ -802,7 +973,6 @@
             }
           }
 
-          // 2. Sync encrypted vault to Supabase cloud in strict sequential order
           if (isEncrypted && Cloud && Cloud.isEnabled() && job.authHash) {
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
               unsyncedCloudRef.current = {
@@ -861,18 +1031,52 @@
       }
     }, [Cloud, STORAGE_KEYS.ENTRIES_PREFIX, showToast]);
 
-    const persistVault = useCallback((nextEntries, nextRegister) => {
+    const persistVault = useCallback((nextEntries, nextRegister, deletedOverrides = null) => {
       if (!user || isLocked) return;
+      const nowIso = new Date().toISOString();
       const safeReg = normalizeRegister(nextRegister);
+
+      // Automatically record tombstones for removed entries or register items
+      const nextDelEntries = { ...(deletedOverrides?.deletedEntryIds || deletedEntryIdsRef.current) };
+      const nextEntryIds = new Set(nextEntries.map((e) => e.id));
+      entriesRef.current.forEach((oldE) => {
+        if (oldE && oldE.id && !nextEntryIds.has(oldE.id)) {
+          nextDelEntries[oldE.id] = nowIso;
+        }
+      });
+      nextEntries.forEach((e) => {
+        if (e && e.id && nextDelEntries[e.id]) delete nextDelEntries[e.id];
+      });
+
+      const nextDelRegister = { ...(deletedOverrides?.deletedRegisterIds || deletedRegisterIdsRef.current) };
+      const nextRegIds = new Set(safeReg.items.map((i) => i.id));
+      (registerDataRef.current.items || []).forEach((oldI) => {
+        if (oldI && oldI.id && !nextRegIds.has(oldI.id)) {
+          nextDelRegister[oldI.id] = nowIso;
+        }
+      });
+      safeReg.items.forEach((i) => {
+        if (i && i.id && nextDelRegister[i.id]) delete nextDelRegister[i.id];
+      });
+
       entriesRef.current = nextEntries;
       registerDataRef.current = safeReg;
+      deletedEntryIdsRef.current = nextDelEntries;
+      deletedRegisterIdsRef.current = nextDelRegister;
       setEntries(nextEntries);
       setRegisterData(safeReg);
 
       const userKey = (user.username || user.email || '').toLowerCase();
       pendingVaultRef.current = {
         userKey,
-        payload: { __dearieVault: 2, entries: nextEntries, register: safeReg },
+        payload: {
+          __dearieVault: 2,
+          vaultUpdatedAt: nowIso,
+          entries: nextEntries,
+          register: safeReg,
+          deletedEntryIds: nextDelEntries,
+          deletedRegisterIds: nextDelRegister
+        },
         key: encryptionKeyRef.current,
         authHash: authHashRef.current
       };
@@ -951,7 +1155,16 @@
     }, [persistVault]);
 
     const persistRegister = useCallback((updatedRegister) => {
-      persistVault(entriesRef.current, updatedRegister);
+      const nowIso = new Date().toISOString();
+      const prevMap = new Map((registerDataRef.current.items || []).map((i) => [i.id, i]));
+      const stampedItems = (updatedRegister.items || []).map((item) => {
+        const prev = prevMap.get(item.id);
+        if (!prev || JSON.stringify(prev) !== JSON.stringify(item)) {
+          return { ...item, updatedAt: nowIso };
+        }
+        return item;
+      });
+      persistVault(entriesRef.current, { ...updatedRegister, items: stampedItems });
     }, [persistVault]);
 
     const navigate = (target) => {
@@ -1008,6 +1221,77 @@
         });
     }, [entries, searchQuery, filterMood, filterFavorites, sortBy]);
 
+    // Helper: Smart-merge local & cloud encrypted blobs using derivedKey
+    const resolveAndMergeVault = async ({ userKey, cloudEncrypted, derivedKey, authHash }) => {
+      const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
+      const localRaw = localStorage.getItem(storageKey);
+
+      let cloudVault = null;
+      if (cloudEncrypted) {
+        try {
+          const decCloud = await E2EE.decryptJson(cloudEncrypted, derivedKey);
+          cloudVault = unpackVault(decCloud, DEMO_ENTRIES);
+        } catch {}
+      }
+
+      let localVault = null;
+      if (localRaw && localRaw !== cloudEncrypted) {
+        try {
+          const decLocal = await E2EE.decryptJson(localRaw, derivedKey);
+          localVault = unpackVault(decLocal, DEMO_ENTRIES);
+        } catch {}
+      }
+
+      let finalVault = null;
+      let mergedLocalEdits = false;
+
+      if (cloudVault && localVault) {
+        finalVault = mergeVaults(localVault, cloudVault);
+        mergedLocalEdits = vaultsDiffer(finalVault, cloudVault);
+      } else if (cloudVault) {
+        finalVault = cloudVault;
+      } else if (localVault) {
+        finalVault = localVault;
+      } else {
+        finalVault = {
+          entries: DEMO_ENTRIES,
+          register: DEFAULT_REGISTER,
+          deletedEntryIds: {},
+          deletedRegisterIds: {},
+          vaultUpdatedAt: new Date().toISOString()
+        };
+      }
+
+      const payload = {
+        __dearieVault: 2,
+        vaultUpdatedAt: finalVault.vaultUpdatedAt || new Date().toISOString(),
+        entries: finalVault.entries,
+        register: finalVault.register,
+        deletedEntryIds: finalVault.deletedEntryIds,
+        deletedRegisterIds: finalVault.deletedRegisterIds
+      };
+
+      if (mergedLocalEdits) {
+        const reEncrypted = await E2EE.encryptJson(payload, derivedKey);
+        try {
+          localStorage.setItem(storageKey, reEncrypted);
+        } catch {}
+        if (Cloud && Cloud.isEnabled() && authHash) {
+          Cloud.saveEntries({
+            username: userKey,
+            authHash,
+            encryptedEntries: reEncrypted
+          });
+        }
+      } else if (cloudEncrypted) {
+        try {
+          localStorage.setItem(storageKey, cloudEncrypted);
+        } catch {}
+      }
+
+      return { vault: finalVault, mergedLocalEdits };
+    };
+
     // Authenticated 2-step cloud login & hardened signup
     const handleAuthSubmit = async (e) => {
       e.preventDefault();
@@ -1044,7 +1328,14 @@
           const verifier = await E2EE.createVerifier(derivedKey);
           const authHash = await E2EE.deriveAuthHash(authPassword, salt);
           const encryptedDemo = await E2EE.encryptJson(
-            { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+            {
+              __dearieVault: 2,
+              vaultUpdatedAt: new Date().toISOString(),
+              entries: DEMO_ENTRIES,
+              register: DEFAULT_REGISTER,
+              deletedEntryIds: {},
+              deletedRegisterIds: {}
+            },
             derivedKey
           );
           const displayName = (authName.trim() || username).slice(0, 60);
@@ -1090,7 +1381,7 @@
           return;
         }
 
-        // 2-STEP AUTHENTICATED CLOUD LOGIN (salt -> authHash -> verified login)
+        // 2-STEP AUTHENTICATED CLOUD LOGIN + SMART MERGE
         if (cloudEnabled) {
           const saltRes = await Cloud.getSalt(username);
           if (saltRes.ok && saltRes.salt) {
@@ -1112,14 +1403,14 @@
                 salt: cloudRes.salt,
                 verifier: cloudRes.verifier
               });
-              if (cloudRes.encrypted_entries) {
-                try {
-                  localStorage.setItem(
-                    `${STORAGE_KEYS.ENTRIES_PREFIX}${cloudRes.username}`,
-                    cloudRes.encrypted_entries
-                  );
-                } catch {}
-              }
+
+              const { mergedLocalEdits } = await resolveAndMergeVault({
+                userKey: cloudRes.username,
+                cloudEncrypted: cloudRes.encrypted_entries || null,
+                derivedKey,
+                authHash
+              });
+
               localStorage.setItem(
                 STORAGE_KEYS.CURRENT_USER,
                 JSON.stringify({ name: cloudRes.name, username: cloudRes.username })
@@ -1127,6 +1418,9 @@
               setUser({ name: cloudRes.name, username: cloudRes.username });
               setIsLocked(false);
               setAuthPassword('');
+              if (mergedLocalEdits) {
+                showToast('Signed in · Offline changes merged & synced.');
+              }
               navigate('dashboard');
               return;
             }
@@ -1183,13 +1477,13 @@
                 : await E2EE.encryptJson(parsed, derivedKey);
             } catch {
               encryptedEntries = await E2EE.encryptJson(
-                { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+                { __dearieVault: 2, vaultUpdatedAt: new Date().toISOString(), entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
                 derivedKey
               );
             }
           } else {
             encryptedEntries = await E2EE.encryptJson(
-              { __dearieVault: 2, entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
+              { __dearieVault: 2, vaultUpdatedAt: new Date().toISOString(), entries: DEMO_ENTRIES, register: DEFAULT_REGISTER },
               derivedKey
             );
           }
@@ -1219,6 +1513,7 @@
       }
     };
 
+    // Smart-merging Unlock handler (protects offline & multi-device edits)
     const handleUnlockSubmit = async (e) => {
       e.preventDefault();
       setUnlockError('');
@@ -1276,15 +1571,14 @@
         }
 
         const authHash = await E2EE.deriveAuthHash(unlockPassword, salt);
-        const storageKey = `${STORAGE_KEYS.ENTRIES_PREFIX}${userKey}`;
-        const raw = cloudEncrypted || localStorage.getItem(storageKey);
-        const decrypted = raw ? await E2EE.decryptJson(raw, derivedKey) : DEMO_ENTRIES;
-        const vault = unpackVault(decrypted, DEMO_ENTRIES);
+        const { vault, mergedLocalEdits } = await resolveAndMergeVault({
+          userKey,
+          cloudEncrypted,
+          derivedKey,
+          authHash
+        });
 
         if (cloudEncrypted) {
-          try {
-            localStorage.setItem(storageKey, cloudEncrypted);
-          } catch {}
           upsertLocalUser({ name: record.name, username: userKey, salt, verifier });
         }
 
@@ -1292,6 +1586,8 @@
         authHashRef.current = authHash;
         entriesRef.current = vault.entries;
         registerDataRef.current = vault.register;
+        deletedEntryIdsRef.current = vault.deletedEntryIds;
+        deletedRegisterIdsRef.current = vault.deletedRegisterIds;
         setEntries(vault.entries);
         setRegisterData(vault.register);
         setIsLocked(false);
@@ -1299,7 +1595,7 @@
         setUnlockPassword('');
         setSyncState('synced');
         setSaveStatus('All changes saved.');
-        showToast('Diary unlocked.');
+        showToast(mergedLocalEdits ? 'Diary unlocked · Merged offline changes.' : 'Diary unlocked.');
       } catch {
         setUnlockError('Incorrect password or unable to decrypt your diary.');
       }
@@ -1317,6 +1613,8 @@
       authHashRef.current = null;
       entriesRef.current = [];
       registerDataRef.current = DEFAULT_REGISTER;
+      deletedEntryIdsRef.current = {};
+      deletedRegisterIdsRef.current = {};
       setRegisterData(DEFAULT_REGISTER);
       setSyncState('synced');
       setIsLocked(false);
@@ -1475,6 +1773,8 @@
           authHashRef.current = null;
           entriesRef.current = [];
           registerDataRef.current = DEFAULT_REGISTER;
+          deletedEntryIdsRef.current = {};
+          deletedRegisterIdsRef.current = {};
           setSyncState('synced');
           setIsLocked(false);
           setEntriesReady(false);
@@ -1855,7 +2155,12 @@
 
     const toggleFavoriteById = (id, e) => {
       if (e) e.stopPropagation();
-      persistEntries(entriesRef.current.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)));
+      const nowIso = new Date().toISOString();
+      persistEntries(
+        entriesRef.current.map((item) =>
+          item.id === id ? { ...item, favorite: !item.favorite, updatedAt: nowIso } : item
+        )
+      );
     };
 
     const handleExecCommand = (cmd, val = null) => {
@@ -1929,6 +2234,139 @@
       showToast('Journal & Register exported as JSON.');
     };
 
+    // Safely validate, sanitize, and merge an imported dearie JSON backup
+    const handleImportJSON = async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !user || isLocked) return;
+
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+
+        const rawEntries = Array.isArray(parsed)
+          ? parsed
+          : parsed && Array.isArray(parsed.entries)
+            ? parsed.entries
+            : null;
+        const rawRegister =
+          parsed && !Array.isArray(parsed) && parsed.register && typeof parsed.register === 'object'
+            ? parsed.register
+            : null;
+
+        if (!rawEntries && !rawRegister) {
+          showToast('Invalid backup file. Please choose a dearie JSON backup.');
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+
+        // Sanitize imported entries
+        const existingEntryMap = new Map(entriesRef.current.map((en) => [en.id, en]));
+        let addedEntries = 0;
+        let updatedEntries = 0;
+
+        (rawEntries || []).forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : generateId();
+          const cleanEntry = {
+            id,
+            title: typeof item.title === 'string' ? item.title.slice(0, 300) : '',
+            content: sanitizeHtml(typeof item.content === 'string' ? item.content : ''),
+            mood: typeof item.mood === 'string' ? item.mood : 'peaceful',
+            tags: Array.isArray(item.tags)
+              ? item.tags.filter((t) => typeof t === 'string').slice(0, 20)
+              : [],
+            favorite: !!item.favorite,
+            images: Array.isArray(item.images)
+              ? item.images.filter((im) => im && typeof im.src === 'string' && im.src.startsWith('data:image/'))
+              : [],
+            createdAt:
+              typeof item.createdAt === 'string' && !Number.isNaN(Date.parse(item.createdAt))
+                ? item.createdAt
+                : nowIso,
+            updatedAt:
+              typeof item.updatedAt === 'string' && !Number.isNaN(Date.parse(item.updatedAt))
+                ? item.updatedAt
+                : nowIso
+          };
+
+          const prev = existingEntryMap.get(id);
+          if (!prev) {
+            existingEntryMap.set(id, cleanEntry);
+            addedEntries += 1;
+          } else if (toMs(cleanEntry.updatedAt) > toMs(prev.updatedAt || prev.createdAt)) {
+            existingEntryMap.set(id, cleanEntry);
+            updatedEntries += 1;
+          }
+        });
+
+        const mergedEntries = Array.from(existingEntryMap.values()).sort(
+          (a, b) => toMs(b.createdAt) - toMs(a.createdAt)
+        );
+
+        // Sanitize imported register items
+        const existingRegMap = new Map((registerDataRef.current.items || []).map((it) => [it.id, it]));
+        let addedRegister = 0;
+
+        (rawRegister?.items || []).forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const amount = Number(item.amount);
+          if (!Number.isFinite(amount) || amount <= 0) return;
+          const id =
+            typeof item.id === 'string' && item.id.trim()
+              ? item.id.trim()
+              : `reg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          const cleanItem = {
+            id,
+            type: item.type === 'income' ? 'income' : 'expense',
+            title: typeof item.title === 'string' ? item.title.trim().slice(0, 140) : 'Untitled',
+            amount: Math.round(amount * 100) / 100,
+            category: typeof item.category === 'string' ? item.category : 'other',
+            date:
+              typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
+                ? item.date
+                : nowIso.slice(0, 10),
+            createdAt: typeof item.createdAt === 'string' ? item.createdAt : nowIso,
+            updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : nowIso
+          };
+
+          if (!existingRegMap.has(id)) {
+            existingRegMap.set(id, cleanItem);
+            addedRegister += 1;
+          }
+        });
+
+        const mergedRegister = normalizeRegister({
+          currency: registerDataRef.current.currency || rawRegister?.currency || 'Rs.',
+          monthlyBudget:
+            registerDataRef.current.monthlyBudget > 0
+              ? registerDataRef.current.monthlyBudget
+              : Number(rawRegister?.monthlyBudget) || 0,
+          items: Array.from(existingRegMap.values()).sort((a, b) => {
+            const dCmp = (b.date || '').localeCompare(a.date || '');
+            if (dCmp !== 0) return dCmp;
+            return toMs(b.createdAt) - toMs(a.createdAt);
+          })
+        });
+
+        if (addedEntries === 0 && updatedEntries === 0 && addedRegister === 0) {
+          showToast('Backup is already up to date — no new items found.');
+          return;
+        }
+
+        persistVault(mergedEntries, mergedRegister);
+
+        const parts = [];
+        if (addedEntries > 0) parts.push(`${addedEntries} ${addedEntries === 1 ? 'entry' : 'entries'}`);
+        if (updatedEntries > 0) parts.push(`${updatedEntries} updated`);
+        if (addedRegister > 0) parts.push(`${addedRegister} register ${addedRegister === 1 ? 'item' : 'items'}`);
+        showToast(`Imported ${parts.join(', ')}!`);
+      } catch {
+        showToast('Could not read that JSON file. Make sure it is a valid dearie backup.');
+      }
+    };
+
     const handleExportPDF = () => window.print();
 
     const ctx = {
@@ -1985,6 +2423,7 @@
       settingsUsernameStatus,
       handleChangeUsername,
       handleExportJSON,
+      handleImportJSON,
       handleExportPDF,
       handleDeleteAccount,
       searchQuery,
